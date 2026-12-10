@@ -158,58 +158,62 @@ function App() {
 
   return (
     <>
-      <h1>WowSim</h1>
-      <p>{status}</p>
-      <form onSubmit={onSearch}>
-        <input
-          type="text"
-          value={query}
-          aria-label="Question"
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <button type="submit" disabled={searching}>
-          Search
-        </button>
-      </form>
-      {searching && <p>Searching…</p>}
-      {error && <p>{error}</p>}
-      {results?.length === 0 && <p>No results</p>}
-      {results?.map((result, index) => (
-        <SearchResult
-          key={`${result.source}-${result.section ?? ''}-${index}`}
-          result={result}
-        />
-      ))}
-      <form onSubmit={onAsk}>
-        <input
-          type="text"
-          value={askQuery}
-          aria-label="Ask"
-          onChange={(event) => setAskQuery(event.target.value)}
-        />
-        <div className="toggle" role="group" aria-label="Game">
-          <button
-            type="button"
-            aria-pressed={game === 'forever'}
-            onClick={() => setGame('forever')}
-          >
-            Forever
+      <header>
+        <h1>WowSim</h1>
+      </header>
+      <main>
+        <p>{status}</p>
+        <form onSubmit={onSearch}>
+          <input
+            type="text"
+            value={query}
+            aria-label="Question"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <button type="submit" disabled={searching}>
+            Search
           </button>
-          <button
-            type="button"
-            aria-pressed={game === 'midnight'}
-            onClick={() => setGame('midnight')}
-          >
-            Midnight
+        </form>
+        {searching && <p>Searching…</p>}
+        {error && <p>{error}</p>}
+        {results?.length === 0 && <p>No results</p>}
+        {results?.map((result, index) => (
+          <SearchResult
+            key={`${result.source}-${result.section ?? ''}-${index}`}
+            result={result}
+          />
+        ))}
+        <form onSubmit={onAsk}>
+          <input
+            type="text"
+            value={askQuery}
+            aria-label="Ask"
+            onChange={(event) => setAskQuery(event.target.value)}
+          />
+          <div className="toggle" role="group" aria-label="Game">
+            <button
+              type="button"
+              aria-pressed={game === 'forever'}
+              onClick={() => setGame('forever')}
+            >
+              Forever
+            </button>
+            <button
+              type="button"
+              aria-pressed={game === 'midnight'}
+              onClick={() => setGame('midnight')}
+            >
+              Midnight
+            </button>
+          </div>
+          <button type="submit" disabled={asking}>
+            Ask
           </button>
-        </div>
-        <button type="submit" disabled={asking}>
-          Ask
-        </button>
-      </form>
-      {asking && <p>Asking…</p>}
-      {askError && <p>{askError}</p>}
-      {answer && <AskAnswer answer={answer} />}
+        </form>
+        {asking && <p>Asking…</p>}
+        {askError && <p>{askError}</p>}
+        {answer && <AskAnswer answer={answer} />}
+      </main>
     </>
   )
 }

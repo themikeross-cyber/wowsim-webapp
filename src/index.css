@@ -1,10 +1,67 @@
+:root {
+  --gold: #e6c15a;
+  --quality-green: #1eff00;
+  --quality-blue: #0070dd;
+  --quality-purple: #a335ee;
+  --quality-orange: #ff8000;
+  --ink: #f6f0e4;
+  --panel: rgba(8, 7, 6, 0.78);
+}
+
+html {
+  min-height: 100%;
+}
+
 body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
   font-family: system-ui, sans-serif;
-  margin: 2rem;
+  background-color: #070605;
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(5, 4, 3, 0.86) 0%,
+      rgba(5, 4, 3, 0.58) 32%,
+      rgba(5, 4, 3, 0.8) 100%
+    ),
+    url('/bg.jpg');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+  background-attachment: fixed;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+header {
+  padding: 0.85rem 2rem;
+  background: rgba(8, 6, 4, 0.9);
+  border-bottom: 2px solid var(--gold);
+  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.45);
+}
+
+h1 {
+  margin: 0;
+  color: var(--gold);
+  font-family: Georgia, 'Palatino Linotype', Palatino, serif;
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px #000;
+}
+
+main {
+  padding: 1.5rem 2rem 3rem;
 }
 
 form {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
   margin: 1rem 0;
 }
@@ -14,8 +71,35 @@ form {
   gap: 0.25rem;
 }
 
+button,
+input {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--gold);
+  border-radius: 2px;
+  padding: 0.45rem 0.75rem;
+}
+
+button {
+  color: var(--gold);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: rgba(86, 62, 16, 0.88);
+}
+
 button[aria-pressed='true'] {
   font-weight: 700;
+  color: #1c1408;
+  background: var(--gold);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 input {
@@ -23,9 +107,17 @@ input {
   max-width: 100%;
 }
 
+input:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
 article {
   max-width: 42rem;
   margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--panel);
+  border: 1px solid rgba(230, 193, 90, 0.45);
 }
 
 article p {
