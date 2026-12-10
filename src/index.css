@@ -9,6 +9,15 @@ form {
   margin: 1rem 0;
 }
 
+.toggle {
+  display: flex;
+  gap: 0.25rem;
+}
+
+button[aria-pressed='true'] {
+  font-weight: 700;
+}
+
 input {
   width: 24rem;
   max-width: 100%;
