@@ -3,6 +3,15 @@ import CharacterSheet from './CharacterSheet.jsx'
 import { foreverSample, midnightSample } from './sampleCharacter.js'
 
 const dontKnow = "I don't know"
+const samples = { forever: foreverSample, midnight: midnightSample }
+const foreverUnavailable =
+  "Live Forever characters aren't available from Blizzard yet, showing a sample"
+const loadFailed = "Couldn't load the live character, showing a sample"
+
+function defaultCharacterQuery(game) {
+  if (game === 'forever') return 'game=forever&region=us&name=xaryu-forever'
+  return 'game=midnight&region=us&realm=thunderhorn&name=digikaz'
+}
 
 function isDontKnow(answer) {
   return String(answer ?? '').trim().replace(/\.+$/, '') === dontKnow
@@ -127,6 +136,7 @@ function WorldPicker({ closing, onChoose, onClosed }) {
 function App() {
   const [status, setStatus] = useState('Checking API…')
   const [character, setCharacter] = useState(null)
+  const [characterNote, setCharacterNote] = useState('')
   const [askQuery, setAskQuery] = useState('')
   const [game, setGame] = useState(null)
   const [pickerOpen, setPickerOpen] = useState(true)
@@ -142,15 +152,46 @@ function App() {
   const [characterName, setCharacterName] = useState('')
 
   useEffect(() => {
-    if (game === 'forever') {
-      setCharacter(foreverSample)
+    if (game !== 'forever' && game !== 'midnight') {
+      setCharacter(null)
+      setCharacterNote('')
       return
     }
-    if (game === 'midnight') {
-      setCharacter(midnightSample)
-      return
-    }
+
+    const requested = game
+    const controller = new AbortController()
+    let ignore = false
+
     setCharacter(null)
+    setCharacterNote('Loading character...')
+
+    fetch(`${import.meta.env.VITE_API_URL}/api/character?${defaultCharacterQuery(requested)}`, {
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (ignore) return
+        if (res.status === 200) {
+          const data = await res.json()
+          if (ignore) return
+          setCharacter(data)
+          setCharacterNote('')
+          return
+        }
+        setCharacter(samples[requested])
+        setCharacterNote(
+          requested === 'forever' && res.status === 501 ? foreverUnavailable : loadFailed,
+        )
+      })
+      .catch((error) => {
+        if (ignore || error?.name === 'AbortError') return
+        setCharacter(samples[requested])
+        setCharacterNote(loadFailed)
+      })
+
+    return () => {
+      ignore = true
+      controller.abort()
+    }
   }, [game])
 
   useEffect(() => {
@@ -256,13 +297,15 @@ function App() {
             <option value="US">US</option>
             <option value="EU">EU</option>
           </select>
-          <input
-            type="text"
-            aria-label="Realm"
-            placeholder="Realm"
-            value={realm}
-            onChange={(event) => setRealm(event.target.value)}
-          />
+          {game !== 'forever' && (
+            <input
+              type="text"
+              aria-label="Realm"
+              placeholder="Realm"
+              value={realm}
+              onChange={(event) => setRealm(event.target.value)}
+            />
+          )}
           <input
             type="text"
             aria-label="Character name"
@@ -303,7 +346,9 @@ function App() {
       </header>
       <main>
         <div className="layout">
-          {character && <CharacterSheet character={character} />}
+          {(character || characterNote) && (
+            <CharacterSheet character={character} note={characterNote} />
+          )}
           <section className="guide" aria-label="Ask the Armory">
             <h2 className="guide-title">Ask the Armory</h2>
             <form onSubmit={onAsk}>

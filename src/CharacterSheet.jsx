@@ -28,8 +28,10 @@ const STAT_FIELDS = [
   { key: 'primary' },
   { key: 'strength', label: 'Strength' },
   { key: 'agility', label: 'Agility' },
+  { key: 'intellect', label: 'Intellect' },
   { key: 'stamina', label: 'Stamina' },
   { key: 'attackPower', label: 'Attack Power' },
+  { key: 'spellPower', label: 'Spell Power' },
   { key: 'crit', label: 'Crit', percent: true },
   { key: 'hit', label: 'Hit', percent: true },
   { key: 'haste', label: 'Haste', percent: true },
@@ -42,7 +44,9 @@ function GearSlot({ label, item }) {
   const quality = item.quality ? { 'data-quality': item.quality } : {}
   return (
     <div className="gear-slot">
-      <div className="gear-icon" {...quality} aria-hidden="true" />
+      <div className="gear-icon" {...quality} aria-hidden={item.iconUrl ? undefined : true}>
+        {item.iconUrl && <img src={item.iconUrl} alt="" />}
+      </div>
       <div>
         <p className="gear-slot-label">{label}</p>
         <p className="gear-name" {...quality}>
@@ -70,14 +74,25 @@ function visibleStats(stats) {
   })
 }
 
-function CharacterSheet({ character }) {
-  const { stats } = character
+function CharacterSheet({ character, note }) {
+  if (!character) {
+    return (
+      <section className="sheet" aria-label="Character sheet">
+        {note && <p className="sheet-note">{note}</p>}
+      </section>
+    )
+  }
+
+  const stats = character.stats ?? {}
+  const items = character.items ?? {}
+  const specs = character.specs ?? []
 
   return (
     <section className="sheet" aria-label="Character sheet">
       <div className="sheet-top">
         <div>
-          <p className="sheet-sample">{character.sampleLabel}</p>
+          {character.sampleLabel && <p className="sheet-sample">{character.sampleLabel}</p>}
+          {note && <p className="sheet-note">{note}</p>}
           <h2>{character.name}</h2>
           <p>
             Level {character.level} {character.race} {character.class}
@@ -100,20 +115,30 @@ function CharacterSheet({ character }) {
       <div className="sheet-gear">
         <div>
           {leftSlots.map(([key, label]) => (
-            <GearSlot key={key} label={label} item={character.items[key]} />
+            <GearSlot key={key} label={label} item={items[key]} />
           ))}
         </div>
-        <div className="sheet-model">Character</div>
+        <div className="sheet-model">
+          {character.renderUrl ? (
+            <img
+              className="sheet-render"
+              src={character.renderUrl}
+              alt={`${character.name} character render`}
+            />
+          ) : (
+            'Character'
+          )}
+        </div>
         <div>
           {rightSlots.map(([key, label]) => (
-            <GearSlot key={key} label={label} item={character.items[key]} />
+            <GearSlot key={key} label={label} item={items[key]} />
           ))}
         </div>
       </div>
 
       <div className="sheet-weapons">
         {weaponSlots.map(([key, label]) => (
-          <GearSlot key={key} label={label} item={character.items[key]} />
+          <GearSlot key={key} label={label} item={items[key]} />
         ))}
       </div>
 
@@ -127,7 +152,7 @@ function CharacterSheet({ character }) {
       </ul>
 
       <div className="sheet-specs">
-        {character.specs.map((spec) => {
+        {specs.map((spec) => {
           const active = spec === character.activeSpec
           return (
             <article
