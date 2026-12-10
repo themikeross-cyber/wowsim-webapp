@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import CharacterSheet, { FrameFiligree } from './CharacterSheet.jsx'
+import RealmCombobox from './RealmCombobox.jsx'
 import { foreverSample, midnightSample } from './sampleCharacter.js'
 
 const EMBERS = [
@@ -344,12 +345,11 @@ function App() {
             <option value="EU">EU</option>
           </select>
           {game !== 'forever' && (
-            <input
-              type="text"
-              aria-label="Realm"
-              placeholder="Realm"
+            <RealmCombobox
+              game={game}
+              region={region}
               value={realm}
-              onChange={(event) => setRealm(event.target.value)}
+              onChange={setRealm}
             />
           )}
           <input
