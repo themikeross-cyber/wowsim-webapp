@@ -168,6 +168,50 @@ main {
   max-width: none;
 }
 
+.result-card {
+  margin: 0.45rem 0;
+  padding: 0.5rem 0.7rem;
+}
+
+.result-title {
+  margin: 0;
+  color: var(--gold);
+  font-size: 0.92rem;
+}
+
+.source-line {
+  margin: 0.35rem 0 0;
+  color: rgba(246, 240, 228, 0.62);
+  font-size: 0.8rem;
+}
+
+.sources-toggle {
+  margin: 0.3rem 0 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: rgba(246, 240, 228, 0.62);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+
+.sources-toggle:hover:not(:disabled) {
+  background: transparent;
+  color: var(--gold);
+}
+
+.sources-body {
+  margin-top: 0.35rem;
+  color: rgba(246, 240, 228, 0.82);
+  font-size: 0.85rem;
+}
+
+.similarity {
+  margin: 0 0 0.25rem;
+  color: rgba(230, 193, 90, 0.75);
+  font-size: 0.75rem;
+}
+
 @media (max-width: 1100px) {
   header {
     grid-template-columns: 1fr auto;

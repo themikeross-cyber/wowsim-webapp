@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import CharacterSheet from './CharacterSheet.jsx'
 import { sampleCharacter } from './sampleCharacter.js'
 
-const previewLength = 300
 const dontKnow = "I don't know"
 
 function isDontKnow(answer) {
@@ -14,27 +13,43 @@ function documentName(source) {
   return name || 'unknown'
 }
 
+function ShowSources({ content, similarity }) {
+  const [open, setOpen] = useState(false)
+  const text = content ?? ''
+  const score = Number(similarity)
+  const hasScore = Number.isFinite(score)
+
+  return (
+    <div className="sources">
+      <button
+        type="button"
+        className="sources-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? 'Hide sources' : 'Show sources'}
+      </button>
+      {open && (
+        <div className="sources-body">
+          {hasScore && <p className="similarity">Match: {score.toFixed(3)}</p>}
+          {text && <p>{text}</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function SearchResult({ result }) {
-  const [expanded, setExpanded] = useState(false)
-  const text = result.content ?? ''
-  const truncated = text.length > previewLength
-  const visible = expanded || !truncated ? text : `${text.slice(0, previewLength)}…`
   const document = result.document || documentName(result.source)
   const section = result.section ?? ''
 
   return (
-    <article>
-      <p>
+    <article className="result-card">
+      <p className="result-title">
         {document}
         {section ? ` - ${section}` : ''}
       </p>
-      <p>{Number(result.similarity).toFixed(3)}</p>
-      <p>{visible}</p>
-      {truncated && (
-        <button type="button" onClick={() => setExpanded((open) => !open)}>
-          {expanded ? 'show less' : 'show more'}
-        </button>
-      )}
+      <ShowSources content={result.content} similarity={result.similarity} />
     </article>
   )
 }
@@ -42,17 +57,19 @@ function SearchResult({ result }) {
 function AskAnswer({ answer }) {
   const unknown = isDontKnow(answer.answer)
   const source = answer.source
+  const document = source?.document || ''
+  const section = source?.section ?? ''
 
   return (
-    <article>
+    <article className="ask-answer">
       <p>{answer.answer}</p>
       {unknown ? (
-        <p>The guides don't cover this.</p>
+        <p className="source-line">The guides don't cover this.</p>
       ) : (
         source && (
-          <p>
-            {source.document}
-            {source.section ? ` - ${source.section}` : ''}
+          <p className="source-line">
+            Source: {document}
+            {section ? ` - ${section}` : ''}
           </p>
         )
       )}
