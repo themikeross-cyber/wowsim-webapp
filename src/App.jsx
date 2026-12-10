@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import CharacterSheet from './CharacterSheet.jsx'
+import { sampleCharacter } from './sampleCharacter.js'
 
 const previewLength = 300
 const dontKnow = "I don't know"
@@ -59,7 +61,7 @@ function AskAnswer({ answer }) {
 }
 
 function App() {
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState('Checking API…')
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState('')
@@ -69,6 +71,11 @@ function App() {
   const [asking, setAsking] = useState(false)
   const [askError, setAskError] = useState('')
   const [answer, setAnswer] = useState(null)
+  const [guideOpen, setGuideOpen] = useState(true)
+  const [healthy, setHealthy] = useState(false)
+  const [region, setRegion] = useState('US')
+  const [realm, setRealm] = useState('')
+  const [characterName, setCharacterName] = useState('')
 
   useEffect(() => {
     fetch(`${import.meta.env.VITE_API_URL}/api/health`)
@@ -77,9 +84,11 @@ function App() {
         return res.json()
       })
       .then((data) => {
+        setHealthy(data.status === 'ok' && data.db === 'ok')
         setStatus(`API: ${data.status} / DB: ${data.db}`)
       })
       .catch(() => {
+        setHealthy(false)
         setStatus('API unreachable')
       })
   }, [])
@@ -156,63 +165,116 @@ function App() {
     }
   }
 
+  function onCharacterSearch(event) {
+    event.preventDefault()
+  }
+
   return (
     <>
       <header>
         <h1>WowSim</h1>
+        <form className="armory-search" onSubmit={onCharacterSearch}>
+          <select
+            aria-label="Region"
+            value={region}
+            onChange={(event) => setRegion(event.target.value)}
+          >
+            <option value="US">US</option>
+            <option value="EU">EU</option>
+          </select>
+          <input
+            type="text"
+            aria-label="Realm"
+            placeholder="Realm"
+            value={realm}
+            onChange={(event) => setRealm(event.target.value)}
+          />
+          <input
+            type="text"
+            aria-label="Character name"
+            placeholder="Character name"
+            value={characterName}
+            onChange={(event) => setCharacterName(event.target.value)}
+          />
+          <button type="submit">Search</button>
+        </form>
+        <span
+          className={healthy ? 'status-dot is-ok' : 'status-dot'}
+          title={status}
+          role="img"
+          aria-label={status}
+        />
       </header>
       <main>
-        <p>{status}</p>
-        <form onSubmit={onSearch}>
-          <input
-            type="text"
-            value={query}
-            aria-label="Question"
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <button type="submit" disabled={searching}>
-            Search
-          </button>
-        </form>
-        {searching && <p>Searching…</p>}
-        {error && <p>{error}</p>}
-        {results?.length === 0 && <p>No results</p>}
-        {results?.map((result, index) => (
-          <SearchResult
-            key={`${result.source}-${result.section ?? ''}-${index}`}
-            result={result}
-          />
-        ))}
-        <form onSubmit={onAsk}>
-          <input
-            type="text"
-            value={askQuery}
-            aria-label="Ask"
-            onChange={(event) => setAskQuery(event.target.value)}
-          />
-          <div className="toggle" role="group" aria-label="Game">
+        <div className="layout">
+          <CharacterSheet character={sampleCharacter} />
+          <section className="guide" aria-label="Gear Guide">
             <button
               type="button"
-              aria-pressed={game === 'forever'}
-              onClick={() => setGame('forever')}
+              className="guide-toggle"
+              aria-expanded={guideOpen}
+              aria-controls="gear-guide"
+              onClick={() => setGuideOpen((open) => !open)}
             >
-              Forever
+              <span>Gear Guide</span>
+              <span>{guideOpen ? 'Collapse' : 'Expand'}</span>
             </button>
-            <button
-              type="button"
-              aria-pressed={game === 'midnight'}
-              onClick={() => setGame('midnight')}
-            >
-              Midnight
-            </button>
-          </div>
-          <button type="submit" disabled={asking}>
-            Ask
-          </button>
-        </form>
-        {asking && <p>Asking…</p>}
-        {askError && <p>{askError}</p>}
-        {answer && <AskAnswer answer={answer} />}
+            {guideOpen && (
+              <div id="gear-guide">
+                <form onSubmit={onSearch}>
+                  <input
+                    type="text"
+                    value={query}
+                    aria-label="Question"
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                  <button type="submit" disabled={searching}>
+                    Search
+                  </button>
+                </form>
+                {searching && <p>Searching…</p>}
+                {error && <p>{error}</p>}
+                {results?.length === 0 && <p>No results</p>}
+                {results?.map((result, index) => (
+                  <SearchResult
+                    key={`${result.source}-${result.section ?? ''}-${index}`}
+                    result={result}
+                  />
+                ))}
+                <form onSubmit={onAsk}>
+                  <input
+                    type="text"
+                    value={askQuery}
+                    aria-label="Ask"
+                    onChange={(event) => setAskQuery(event.target.value)}
+                  />
+                  <div className="toggle" role="group" aria-label="Game">
+                    <button
+                      type="button"
+                      aria-pressed={game === 'forever'}
+                      onClick={() => setGame('forever')}
+                    >
+                      Forever
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={game === 'midnight'}
+                      onClick={() => setGame('midnight')}
+                    >
+                      Midnight
+                    </button>
+                  </div>
+                  <button type="submit" disabled={asking}>
+                    Ask
+                  </button>
+                </form>
+                {asking && <p>Asking…</p>}
+                {askError && <p>{askError}</p>}
+                {answer && <AskAnswer answer={answer} />}
+              </div>
+            )}
+          </section>
+        </div>
       </main>
     </>
   )
