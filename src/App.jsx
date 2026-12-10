@@ -88,7 +88,6 @@ function App() {
   const [asking, setAsking] = useState(false)
   const [askError, setAskError] = useState('')
   const [answer, setAnswer] = useState(null)
-  const [guideOpen, setGuideOpen] = useState(true)
   const [healthy, setHealthy] = useState(false)
   const [region, setRegion] = useState('US')
   const [realm, setRealm] = useState('')
@@ -226,18 +225,9 @@ function App() {
         <div className="layout">
           <CharacterSheet character={sampleCharacter} />
           <section className="guide" aria-label="Gear Guide">
-            <button
-              type="button"
-              className="guide-toggle"
-              aria-expanded={guideOpen}
-              aria-controls="gear-guide"
-              onClick={() => setGuideOpen((open) => !open)}
-            >
-              <span>Gear Guide</span>
-              <span>{guideOpen ? 'Collapse' : 'Expand'}</span>
-            </button>
-            {guideOpen && (
-              <div id="gear-guide">
+            <h2 className="guide-title">Gear Guide</h2>
+            <div className="guide-columns">
+              <div>
                 <form onSubmit={onSearch}>
                   <input
                     type="text"
@@ -258,6 +248,8 @@ function App() {
                     result={result}
                   />
                 ))}
+              </div>
+              <div>
                 <form onSubmit={onAsk}>
                   <input
                     type="text"
@@ -289,7 +281,7 @@ function App() {
                 {askError && <p>{askError}</p>}
                 {answer && <AskAnswer answer={answer} />}
               </div>
-            )}
+            </div>
           </section>
         </div>
       </main>
