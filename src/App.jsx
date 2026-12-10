@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import CharacterSheet from './CharacterSheet.jsx'
-import { sampleCharacter } from './sampleCharacter.js'
+import { foreverSample, midnightSample } from './sampleCharacter.js'
 
 const dontKnow = "I don't know"
 
@@ -126,7 +126,7 @@ function WorldPicker({ closing, onChoose, onClosed }) {
 
 function App() {
   const [status, setStatus] = useState('Checking API…')
-  const [character, setCharacter] = useState(sampleCharacter)
+  const [character, setCharacter] = useState(null)
   const [askQuery, setAskQuery] = useState('')
   const [game, setGame] = useState(null)
   const [pickerOpen, setPickerOpen] = useState(true)
@@ -140,6 +140,18 @@ function App() {
   const [region, setRegion] = useState('US')
   const [realm, setRealm] = useState('')
   const [characterName, setCharacterName] = useState('')
+
+  useEffect(() => {
+    if (game === 'forever') {
+      setCharacter(foreverSample)
+      return
+    }
+    if (game === 'midnight') {
+      setCharacter(midnightSample)
+      return
+    }
+    setCharacter(null)
+  }, [game])
 
   useEffect(() => {
     fetch(`${import.meta.env.VITE_API_URL}/api/health`)
@@ -291,7 +303,7 @@ function App() {
       </header>
       <main>
         <div className="layout">
-          <CharacterSheet character={character} />
+          {character && <CharacterSheet character={character} />}
           <section className="guide" aria-label="Ask the Armory">
             <h2 className="guide-title">Ask the Armory</h2>
             <form onSubmit={onAsk}>

@@ -353,8 +353,8 @@ article p {
   height: 2.6rem;
   flex: none;
   background: rgba(0, 0, 0, 0.45);
-  border: 2px solid var(--quality-purple);
-  box-shadow: 0 0 10px var(--quality-purple);
+  border: 2px solid rgba(230, 193, 90, 0.45);
+  box-shadow: none;
 }
 
 .gear-icon[data-quality='uncommon'] {
@@ -624,25 +624,33 @@ button.world-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: flex-end;
   gap: 0.45rem;
   width: 100%;
-  min-height: 9rem;
+  min-height: 14rem;
   margin: 0;
-  padding: 1.35rem 1.15rem;
+  padding: 1.15rem 1.1rem;
   text-align: left;
   border-radius: 2px;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 button.world-card.is-forever {
   color: #f3dd9a;
-  background: linear-gradient(165deg, rgba(112, 68, 16, 0.82), rgba(28, 16, 6, 0.92));
+  background-image:
+    linear-gradient(180deg, rgba(18, 10, 4, 0.08) 28%, rgba(12, 8, 4, 0.88) 100%),
+    url('/world-forever.jpg');
   border-color: rgba(230, 193, 90, 0.55);
 }
 
 button.world-card.is-midnight {
   color: #d7ccff;
-  background: linear-gradient(165deg, rgba(52, 28, 110, 0.86), rgba(8, 14, 42, 0.94));
+  background-image:
+    linear-gradient(180deg, rgba(8, 8, 24, 0.08) 28%, rgba(6, 6, 18, 0.88) 100%),
+    url('/world-midnight.jpg');
   border-color: rgba(126, 104, 230, 0.6);
 }
 
@@ -652,6 +660,7 @@ button.world-card.is-midnight {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
 }
 
 .world-card-copy {
@@ -660,14 +669,14 @@ button.world-card.is-midnight {
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
-  color: rgba(246, 240, 228, 0.82);
+  color: rgba(246, 240, 228, 0.9);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
 }
 
 button.world-card.is-forever:hover:not(:disabled),
 button.world-card.is-forever:focus-visible {
   transform: translateY(-4px);
   border-color: #ffe7a3;
-  background: linear-gradient(165deg, rgba(132, 80, 18, 0.9), rgba(28, 16, 6, 0.94));
   box-shadow: 0 12px 28px rgba(230, 160, 40, 0.38);
   outline: 2px solid var(--gold);
   outline-offset: 3px;
@@ -677,7 +686,6 @@ button.world-card.is-midnight:hover:not(:disabled),
 button.world-card.is-midnight:focus-visible {
   transform: translateY(-4px);
   border-color: #b9c6ff;
-  background: linear-gradient(165deg, rgba(64, 36, 140, 0.92), rgba(8, 14, 42, 0.96));
   box-shadow: 0 12px 28px rgba(88, 92, 230, 0.48);
   outline: 2px solid #9eb6ff;
   outline-offset: 3px;

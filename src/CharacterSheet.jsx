@@ -23,16 +23,32 @@ const weaponSlots = [
   ['offHand', 'Off hand'],
 ]
 
+const STAT_FIELDS = [
+  { key: 'health', label: 'Health' },
+  { key: 'primary' },
+  { key: 'strength', label: 'Strength' },
+  { key: 'agility', label: 'Agility' },
+  { key: 'stamina', label: 'Stamina' },
+  { key: 'attackPower', label: 'Attack Power' },
+  { key: 'crit', label: 'Crit', percent: true },
+  { key: 'hit', label: 'Hit', percent: true },
+  { key: 'haste', label: 'Haste', percent: true },
+  { key: 'mastery', label: 'Mastery', percent: true },
+  { key: 'versatility', label: 'Versatility', percent: true },
+]
+
 function GearSlot({ label, item }) {
+  if (!item) return null
+  const quality = item.quality ? { 'data-quality': item.quality } : {}
   return (
     <div className="gear-slot">
-      <div className="gear-icon" data-quality={item.quality} aria-hidden="true" />
+      <div className="gear-icon" {...quality} aria-hidden="true" />
       <div>
         <p className="gear-slot-label">{label}</p>
-        <p className="gear-name" data-quality={item.quality}>
+        <p className="gear-name" {...quality}>
           {item.name}
         </p>
-        <p className="gear-ilvl">{item.itemLevel}</p>
+        {item.itemLevel != null && <p className="gear-ilvl">{item.itemLevel}</p>}
       </div>
     </div>
   )
@@ -40,6 +56,18 @@ function GearSlot({ label, item }) {
 
 function formatNumber(value) {
   return value.toLocaleString('en-US')
+}
+
+function visibleStats(stats) {
+  return STAT_FIELDS.flatMap((field) => {
+    if (field.key === 'primary') {
+      if (!stats.primary) return []
+      return [{ label: stats.primary.name, value: formatNumber(stats.primary.value) }]
+    }
+    if (stats[field.key] == null) return []
+    const value = field.percent ? `${stats[field.key]}%` : formatNumber(stats[field.key])
+    return [{ label: field.label, value }]
+  })
 }
 
 function CharacterSheet({ character }) {
@@ -55,7 +83,9 @@ function CharacterSheet({ character }) {
             Level {character.level} {character.race} {character.class}
           </p>
           <p>
-            {character.activeSpec} · Item level {character.averageItemLevel}
+            {character.activeSpec}
+            {character.averageItemLevel != null &&
+              ` · Item level ${character.averageItemLevel}`}
           </p>
         </div>
         <aside className="sim-panel" aria-label="Sim">
@@ -88,34 +118,12 @@ function CharacterSheet({ character }) {
       </div>
 
       <ul className="sheet-stats">
-        <li>
-          <span>Health</span>
-          <strong>{formatNumber(stats.health)}</strong>
-        </li>
-        <li>
-          <span>{stats.primary.name}</span>
-          <strong>{formatNumber(stats.primary.value)}</strong>
-        </li>
-        <li>
-          <span>Stamina</span>
-          <strong>{formatNumber(stats.stamina)}</strong>
-        </li>
-        <li>
-          <span>Crit</span>
-          <strong>{stats.crit}%</strong>
-        </li>
-        <li>
-          <span>Haste</span>
-          <strong>{stats.haste}%</strong>
-        </li>
-        <li>
-          <span>Mastery</span>
-          <strong>{stats.mastery}%</strong>
-        </li>
-        <li>
-          <span>Versatility</span>
-          <strong>{stats.versatility}%</strong>
-        </li>
+        {visibleStats(stats).map((stat) => (
+          <li key={stat.label}>
+            <span>{stat.label}</span>
+            <strong>{stat.value}</strong>
+          </li>
+        ))}
       </ul>
 
       <div className="sheet-specs">

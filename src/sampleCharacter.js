@@ -25,9 +25,9 @@ const averageItemLevel = Math.round(
   equipped.reduce((sum, item) => sum + item.itemLevel, 0) / equipped.length,
 )
 
-export const sampleCharacter = {
+export const midnightSample = {
   sampleLabel: 'SAMPLE',
-  game: 'retail',
+  game: 'midnight',
   name: 'Elyndra Dawnwhisper',
   level: 80,
   race: 'Night Elf',
@@ -44,5 +44,50 @@ export const sampleCharacter = {
     haste: 22.1,
     mastery: 27.6,
     versatility: 4.2,
+  },
+}
+
+// Kept so the Midnight sheet is still the retail sample.
+export const sampleCharacter = midnightSample
+
+// Fury pre-raid names from wow-forever/bis-level-60/warrior.md.
+// The Fury leveling guide calls Persuader an Epic one-hand mace.
+// Those guides do not give item levels, or a quality for the other pieces.
+// Stats are sample classic totals; the guides list item stats, not a character total.
+export const foreverSample = {
+  sampleLabel: 'SAMPLE',
+  game: 'forever',
+  name: 'Gareth Holt',
+  level: 60,
+  race: 'Human',
+  class: 'Warrior',
+  activeSpec: 'Fury',
+  specs: ['Arms', 'Fury', 'Protection'],
+  items: {
+    head: { name: 'Lionheart Helm' },
+    neck: { name: 'Beads of Ogre Might' },
+    shoulders: { name: 'Spaulders of Heroism' },
+    back: { name: 'Shifting Cloak' },
+    chest: { name: 'Timbermaw Tunic' },
+    wrist: { name: 'Bracers of Heroism' },
+    hands: { name: 'Gauntlets of Heroism' },
+    waist: { name: "Valiant's Waistguard" },
+    legs: { name: 'Titanic Leggings' },
+    feet: { name: 'Boots of Heroism' },
+    ring1: { name: 'Blackstone Ring' },
+    ring2: { name: "Cutthroat's Signet" },
+    trinket1: { name: 'Adaptive Combat Assistant' },
+    trinket2: { name: 'Shard of the Splithooves' },
+    mainHand: { name: 'Persuader', quality: 'epic' },
+    offHand: { name: 'Claw of Celebras' },
+  },
+  stats: {
+    health: 4186,
+    strength: 254,
+    agility: 149,
+    stamina: 228,
+    attackPower: 748,
+    crit: 22.4,
+    hit: 8,
   },
 }
