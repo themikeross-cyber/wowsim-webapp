@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import CharacterSheet from './CharacterSheet.jsx'
 import { sampleCharacter } from './sampleCharacter.js'
 
@@ -6,52 +6,6 @@ const dontKnow = "I don't know"
 
 function isDontKnow(answer) {
   return String(answer ?? '').trim().replace(/\.+$/, '') === dontKnow
-}
-
-function documentName(source) {
-  const name = String(source ?? '').split(/[/\\]/).pop()
-  return name || 'unknown'
-}
-
-function ShowSources({ content, similarity }) {
-  const [open, setOpen] = useState(false)
-  const text = content ?? ''
-  const score = Number(similarity)
-  const hasScore = Number.isFinite(score)
-
-  return (
-    <div className="sources">
-      <button
-        type="button"
-        className="sources-toggle"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {open ? 'Hide sources' : 'Show sources'}
-      </button>
-      {open && (
-        <div className="sources-body">
-          {hasScore && <p className="similarity">Match: {score.toFixed(3)}</p>}
-          {text && <p>{text}</p>}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function SearchResult({ result }) {
-  const document = result.document || documentName(result.source)
-  const section = result.section ?? ''
-
-  return (
-    <article className="result-card">
-      <p className="result-title">
-        {document}
-        {section ? ` - ${section}` : ''}
-      </p>
-      <ShowSources content={result.content} similarity={result.similarity} />
-    </article>
-  )
 }
 
 function AskAnswer({ answer }) {
@@ -77,14 +31,108 @@ function AskAnswer({ answer }) {
   )
 }
 
+function WorldPicker({ closing, onChoose, onClosed }) {
+  const dialogRef = useRef(null)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+
+    const buttons = () => [...dialog.querySelectorAll('button')]
+    buttons()[0]?.focus()
+
+    function onKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
+
+      if (event.key !== 'Tab') return
+
+      const items = buttons()
+      if (items.length === 0) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    function onFocusIn(event) {
+      if (!dialog.contains(event.target)) {
+        buttons()[0]?.focus()
+      }
+    }
+
+    document.addEventListener('keydown', onKeyDown, true)
+    document.addEventListener('focusin', onFocusIn)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true)
+      document.removeEventListener('focusin', onFocusIn)
+    }
+  }, [])
+
+  function onAnimationEnd(event) {
+    if (event.target !== event.currentTarget || event.pseudoElement) return
+    if (event.animationName === 'picker-out') onClosed()
+  }
+
+  return (
+    <div
+      ref={dialogRef}
+      className={closing ? 'world-picker is-closing' : 'world-picker'}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="choose-world-title"
+      onAnimationEnd={onAnimationEnd}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) event.preventDefault()
+      }}
+    >
+      <div className="world-panel">
+        <div className="world-corners" aria-hidden="true" />
+        <p className="world-kicker">WOWSIM</p>
+        <h2 id="choose-world-title" className="world-title">
+          Choose Your World
+        </h2>
+        <div className="world-divider" aria-hidden="true" />
+        <div className="world-cards">
+          <button
+            type="button"
+            className="world-card is-forever"
+            onClick={() => onChoose('forever')}
+          >
+            <span className="world-card-title">Forever</span>
+            <span className="world-card-copy">Classic progression, levels 1-60</span>
+          </button>
+          <button
+            type="button"
+            className="world-card is-midnight"
+            onClick={() => onChoose('midnight')}
+          >
+            <span className="world-card-title">Midnight</span>
+            <span className="world-card-copy">Retail, the current expansion</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function App() {
   const [status, setStatus] = useState('Checking API…')
-  const [query, setQuery] = useState('')
-  const [searching, setSearching] = useState(false)
-  const [error, setError] = useState('')
-  const [results, setResults] = useState(null)
+  const [character, setCharacter] = useState(sampleCharacter)
   const [askQuery, setAskQuery] = useState('')
-  const [game, setGame] = useState('forever')
+  const [game, setGame] = useState(null)
+  const [pickerOpen, setPickerOpen] = useState(true)
+  const [pickerClosing, setPickerClosing] = useState(false)
+  const foreverSwitchRef = useRef(null)
+  const midnightSwitchRef = useRef(null)
   const [asking, setAsking] = useState(false)
   const [askError, setAskError] = useState('')
   const [answer, setAnswer] = useState(null)
@@ -109,44 +157,34 @@ function App() {
       })
   }, [])
 
-  async function onSearch(event) {
-    event.preventDefault()
-    const question = query.trim()
-    if (!question || searching) return
-
-    setSearching(true)
-    setError('')
-    setResults(null)
-
-    try {
-      const params = new URLSearchParams({ q: question, game })
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/search?${params}`,
-      )
-      const data = await res.json().catch(() => null)
-
-      if (res.status === 400) {
-        setError(data?.error || 'Search failed, try again')
-        return
-      }
-
-      if (!res.ok || !Array.isArray(data?.results)) {
-        setError('Search failed, try again')
-        return
-      }
-
-      setResults(data.results.slice(0, 3))
-    } catch {
-      setError('Search failed, try again')
-    } finally {
-      setSearching(false)
+  function chooseGame(next) {
+    if (pickerClosing || !pickerOpen) return
+    setGame(next)
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setPickerOpen(false)
+      return
     }
+    setPickerClosing(true)
   }
+
+  function onPickerClosed() {
+    setPickerOpen(false)
+  }
+
+  const pickerWasOpen = useRef(pickerOpen)
+  useEffect(() => {
+    if (pickerWasOpen.current && !pickerOpen && game) {
+      const target =
+        game === 'midnight' ? midnightSwitchRef.current : foreverSwitchRef.current
+      target?.focus()
+    }
+    pickerWasOpen.current = pickerOpen
+  }, [pickerOpen, game])
 
   async function onAsk(event) {
     event.preventDefault()
     const question = askQuery.trim()
-    if (!question || asking) return
+    if (!question || asking || !game) return
 
     setAsking(true)
     setAskError('')
@@ -187,6 +225,14 @@ function App() {
 
   return (
     <>
+      {pickerOpen && (
+        <WorldPicker
+          closing={pickerClosing}
+          onChoose={chooseGame}
+          onClosed={onPickerClosed}
+        />
+      )}
+      <div className="app-frame" inert={pickerOpen ? true : undefined}>
       <header>
         <h1>WowSim</h1>
         <form className="armory-search" onSubmit={onCharacterSearch}>
@@ -214,77 +260,59 @@ function App() {
           />
           <button type="submit">Search</button>
         </form>
-        <span
-          className={healthy ? 'status-dot is-ok' : 'status-dot'}
-          title={status}
-          role="img"
-          aria-label={status}
-        />
+        <div className="header-tools">
+          <div className="toggle game-switch" role="group" aria-label="Game">
+            <button
+              ref={foreverSwitchRef}
+              type="button"
+              aria-pressed={game === 'forever'}
+              disabled={pickerOpen}
+              onClick={() => setGame('forever')}
+            >
+              Forever
+            </button>
+            <button
+              ref={midnightSwitchRef}
+              type="button"
+              aria-pressed={game === 'midnight'}
+              disabled={pickerOpen}
+              onClick={() => setGame('midnight')}
+            >
+              Midnight
+            </button>
+          </div>
+          <span
+            className={healthy ? 'status-dot is-ok' : 'status-dot'}
+            title={status}
+            role="img"
+            aria-label={status}
+          />
+        </div>
       </header>
       <main>
         <div className="layout">
-          <CharacterSheet character={sampleCharacter} />
-          <section className="guide" aria-label="Gear Guide">
-            <h2 className="guide-title">Gear Guide</h2>
-            <div className="guide-columns">
-              <div>
-                <form onSubmit={onSearch}>
-                  <input
-                    type="text"
-                    value={query}
-                    aria-label="Question"
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
-                  <button type="submit" disabled={searching}>
-                    Search
-                  </button>
-                </form>
-                {searching && <p>Searching…</p>}
-                {error && <p>{error}</p>}
-                {results?.length === 0 && <p>No results</p>}
-                {results?.map((result, index) => (
-                  <SearchResult
-                    key={`${result.source}-${result.section ?? ''}-${index}`}
-                    result={result}
-                  />
-                ))}
-              </div>
-              <div>
-                <form onSubmit={onAsk}>
-                  <input
-                    type="text"
-                    value={askQuery}
-                    aria-label="Ask"
-                    onChange={(event) => setAskQuery(event.target.value)}
-                  />
-                  <div className="toggle" role="group" aria-label="Game">
-                    <button
-                      type="button"
-                      aria-pressed={game === 'forever'}
-                      onClick={() => setGame('forever')}
-                    >
-                      Forever
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={game === 'midnight'}
-                      onClick={() => setGame('midnight')}
-                    >
-                      Midnight
-                    </button>
-                  </div>
-                  <button type="submit" disabled={asking}>
-                    Ask
-                  </button>
-                </form>
-                {asking && <p>Asking…</p>}
-                {askError && <p>{askError}</p>}
-                {answer && <AskAnswer answer={answer} />}
-              </div>
-            </div>
+          <CharacterSheet character={character} />
+          <section className="guide" aria-label="Ask the Armory">
+            <h2 className="guide-title">Ask the Armory</h2>
+            <form onSubmit={onAsk}>
+              <input
+                type="text"
+                value={askQuery}
+                aria-label="Ask"
+                placeholder="Ask about gear, e.g. best neck for a Shadow Priest"
+                onChange={(event) => setAskQuery(event.target.value)}
+              />
+              <button type="submit" disabled={asking || !game}>
+                Ask
+              </button>
+            </form>
+            {asking && <p>Asking…</p>}
+            {askError && <p>{askError}</p>}
+            {answer && <AskAnswer answer={answer} />}
           </section>
         </div>
       </main>
+      </div>
     </>
   )
 }
