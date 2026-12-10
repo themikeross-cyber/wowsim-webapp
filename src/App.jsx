@@ -1,6 +1,51 @@
 import { useEffect, useRef, useState } from 'react'
-import CharacterSheet from './CharacterSheet.jsx'
+import CharacterSheet, { FrameFiligree } from './CharacterSheet.jsx'
 import { foreverSample, midnightSample } from './sampleCharacter.js'
+
+const EMBERS = [
+  { left: '7%', top: '72%', size: '3px', delay: '0s', duration: '17s', drift: '16px' },
+  { left: '14%', top: '84%', size: '2px', delay: '-4s', duration: '21s', drift: '-12px' },
+  { left: '22%', top: '63%', size: '4px', delay: '-9s', duration: '19s', drift: '20px' },
+  { left: '31%', top: '78%', size: '2px', delay: '-2s', duration: '24s', drift: '10px' },
+  { left: '39%', top: '88%', size: '3px', delay: '-12s', duration: '18s', drift: '-18px' },
+  { left: '47%', top: '68%', size: '2px', delay: '-6s', duration: '22s', drift: '14px' },
+  { left: '54%', top: '80%', size: '5px', delay: '-15s', duration: '20s', drift: '-8px' },
+  { left: '62%', top: '74%', size: '2px', delay: '-1s', duration: '16s', drift: '18px' },
+  { left: '69%', top: '86%', size: '3px', delay: '-8s', duration: '23s', drift: '-14px' },
+  { left: '76%', top: '66%', size: '2px', delay: '-11s', duration: '18s', drift: '12px' },
+  { left: '83%', top: '82%', size: '4px', delay: '-5s', duration: '21s', drift: '-20px' },
+  { left: '91%', top: '71%', size: '2px', delay: '-14s', duration: '19s', drift: '8px' },
+  { left: '18%', top: '48%', size: '2px', delay: '-7s', duration: '26s', drift: '10px' },
+  { left: '58%', top: '42%', size: '2px', delay: '-18s', duration: '25s', drift: '-10px' },
+  { left: '86%', top: '54%', size: '3px', delay: '-3s', duration: '22s', drift: '16px' },
+  { left: '43%', top: '36%', size: '2px', delay: '-10s', duration: '28s', drift: '-6px' },
+]
+
+function Backdrop() {
+  return (
+    <div className="backdrop" aria-hidden="true">
+      <div className="backdrop-sky" />
+      <div className="backdrop-vignette" />
+      <div className="backdrop-fog" />
+      <div className="embers">
+        {EMBERS.map((ember, index) => (
+          <span
+            key={index}
+            className="ember"
+            style={{
+              '--left': ember.left,
+              '--top': ember.top,
+              '--size': ember.size,
+              '--delay': ember.delay,
+              '--duration': ember.duration,
+              '--drift': ember.drift,
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
 
 const dontKnow = "I don't know"
 const samples = { forever: foreverSample, midnight: midnightSample }
@@ -103,8 +148,8 @@ function WorldPicker({ closing, onChoose, onClosed }) {
         if (event.target === event.currentTarget) event.preventDefault()
       }}
     >
-      <div className="world-panel">
-        <div className="world-corners" aria-hidden="true" />
+      <div className="world-panel ornate">
+        <FrameFiligree />
         <p className="world-kicker">WOWSIM</p>
         <h2 id="choose-world-title" className="world-title">
           Choose Your World
@@ -285,9 +330,10 @@ function App() {
           onClosed={onPickerClosed}
         />
       )}
+      <Backdrop />
       <div className="app-frame" inert={pickerOpen ? true : undefined}>
       <header>
-        <h1>WowSim</h1>
+        <h1 className="wordmark">WowSim</h1>
         <form className="armory-search" onSubmit={onCharacterSearch}>
           <select
             aria-label="Region"
@@ -347,9 +393,14 @@ function App() {
       <main>
         <div className="layout">
           {(character || characterNote) && (
-            <CharacterSheet character={character} note={characterNote} />
+            <CharacterSheet
+              key={character?.name ?? 'loading'}
+              character={character}
+              note={characterNote}
+            />
           )}
-          <section className="guide" aria-label="Ask the Armory">
+          <section className="guide ornate" aria-label="Ask the Armory">
+            <FrameFiligree />
             <h2 className="guide-title">Ask the Armory</h2>
             <form onSubmit={onAsk}>
               <input
