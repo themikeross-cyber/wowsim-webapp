@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>WoWsim99</title>
+  <rect width="32" height="32" fill="#0c0907"/>
+  <rect x="1" y="1" width="30" height="30" fill="none" stroke="#d8b24c" stroke-width="2"/>
+  <rect x="3" y="3" width="26" height="26" fill="none" stroke="#a88432" stroke-width="1"/>
+  <path fill="#d8b24c" d="M6 7h3.1l3.4 12.2 2.3-8.4h2.2l2.3 8.4 3.4-12.2h3.1l-5.4 18h-3.2l-2.2-7.2-2.2 7.2h-3.2z"/>
+</svg>

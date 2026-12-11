@@ -92,6 +92,8 @@ body {
 .app-frame {
   position: relative;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
 }
 
@@ -360,6 +362,22 @@ header {
   transform: none;
 }
 
+.account-rule {
+  height: 1px;
+  margin: 2px 4px;
+  background: rgba(230, 193, 90, 0.22);
+}
+
+.account-pop .account-delete {
+  color: #c47a74;
+  border-color: rgba(180, 70, 62, 0.28);
+}
+
+.account-pop .account-delete:hover:not(:disabled) {
+  color: #e7b2ad;
+  background: rgba(180, 70, 62, 0.12);
+}
+
 .auth-banner {
   position: fixed;
   z-index: 55;
@@ -571,6 +589,48 @@ header {
   margin-top: 14px;
 }
 
+.auth-counter {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-align: right;
+}
+
+.auth-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+
+.auth-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.auth-actions .auth-text-button {
+  margin-top: 0;
+}
+
+.auth-danger {
+  color: #f4efe6;
+  background: #6d332c;
+  border-color: #c45a52;
+  box-shadow: none;
+}
+
+.auth-danger:hover:not(:disabled) {
+  color: #f4efe6;
+  background: #7d3d36;
+  box-shadow: none;
+  transform: none;
+}
+
 .character-row strong {
   font-family: var(--display);
   letter-spacing: 0.04em;
@@ -667,7 +727,45 @@ header {
 }
 
 main {
+  flex: 1 0 auto;
   padding: 24px 16px 48px;
+}
+
+.site-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(1120px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 14px 0 22px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  border-top: 1px solid rgba(230, 193, 90, 0.28);
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+.site-footer button {
+  flex: none;
+  padding: 6px 10px;
+  color: var(--gold-bright);
+  font-family: var(--body);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.site-footer button:hover:not(:disabled) {
+  background: transparent;
+  box-shadow: none;
+  transform: none;
 }
 
 .layout {
@@ -1533,12 +1631,14 @@ form {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 
 input,
-select {
+select,
+textarea {
   color: var(--ink);
   background: rgba(0, 0, 0, 0.45);
   border: 1px solid rgba(230, 193, 90, 0.34);
@@ -1550,6 +1650,12 @@ select {
 input {
   width: min(24rem, 100%);
   max-width: 100%;
+}
+
+textarea {
+  width: 100%;
+  min-height: 8rem;
+  resize: vertical;
 }
 
 button {
@@ -1579,7 +1685,8 @@ button:disabled {
 
 button:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
@@ -1805,6 +1912,12 @@ button.world-card.is-midnight:focus-visible {
   .account-button {
     max-width: 7.5rem;
     padding-inline: 10px;
+  }
+
+  .site-footer {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
   }
 
   .wordmark {

@@ -58,6 +58,7 @@ export function AccountControls({
   onSignOut,
   onCharacters,
   onHistory,
+  onDelete,
 }) {
   const rootRef = useRef(null)
 
@@ -112,6 +113,10 @@ export function AccountControls({
           </button>
           <button type="button" role="menuitem" onClick={onSignOut}>
             Sign out
+          </button>
+          <div className="account-rule" role="separator" />
+          <button type="button" role="menuitem" className="account-delete" onClick={onDelete}>
+            Delete account
           </button>
         </div>
       )}
@@ -670,6 +675,244 @@ export function HistoryModal({ open, onClose, onSelect }) {
             </button>
           </>
         )}
+      </div>
+    </div>
+  )
+}
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export function ContactModal({ open, onClose }) {
+  const titleId = useId()
+  const counterId = useId()
+  const panelRef = useRef(null)
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [message, setMessage] = useState('')
+  const [website, setWebsite] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [sent, setSent] = useState(false)
+
+  useEffect(() => {
+    if (!open) return undefined
+    setName('')
+    setEmail('')
+    setMessage('')
+    setWebsite('')
+    setBusy(false)
+    setError('')
+    setSent(false)
+    panelRef.current?.focus()
+    function onKey(event) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  async function onSubmit(event) {
+    event.preventDefault()
+    if (busy || sent) return
+    const cleanName = name.trim()
+    const cleanEmail = email.trim()
+    const cleanMessage = message.trim()
+    if (!cleanName || cleanName.length > 100) {
+      setError('Name must be 1 to 100 characters')
+      return
+    }
+    if (!cleanEmail || cleanEmail.length > 254 || !emailPattern.test(cleanEmail)) {
+      setError('Invalid email')
+      return
+    }
+    if (cleanMessage.length < 10 || cleanMessage.length > 2000) {
+      setError('Message must be 10 to 2000 characters')
+      return
+    }
+
+    setBusy(true)
+    setError('')
+    try {
+      const res = await fetch(apiUrl('/api/contact'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: cleanName,
+          email: cleanEmail,
+          message: cleanMessage,
+          website,
+        }),
+      })
+      const data = await res.json().catch(() => null)
+      if (res.status === 429) {
+        setError(data?.error || 'Too many messages, try again later')
+        return
+      }
+      if (!res.ok) {
+        setError(data?.error || "Couldn't send the message")
+        return
+      }
+      setSent(true)
+    } catch {
+      setError("Couldn't send the message")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!open) return null
+
+  return (
+    <div
+      className="auth-layer"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div
+        ref={panelRef}
+        className="auth-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <div className="auth-panel-head">
+          <h2 id={titleId}>Contact</h2>
+          <button type="button" className="auth-text-button" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        {sent ? (
+          <p className="auth-message">Message sent.</p>
+        ) : (
+          <form className="auth-form" noValidate onSubmit={onSubmit}>
+            <label>
+              Name
+              <input
+                type="text"
+                autoComplete="name"
+                maxLength={100}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </label>
+            <label>
+              Email
+              <input
+                type="email"
+                autoComplete="email"
+                maxLength={254}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </label>
+            <label>
+              Message
+              <textarea
+                maxLength={2000}
+                value={message}
+                aria-describedby={counterId}
+                onChange={(event) => setMessage(event.target.value)}
+              />
+            </label>
+            <p id={counterId} className="auth-counter">
+              {message.length} / 2000
+            </p>
+            <input
+              className="auth-honeypot"
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              value={website}
+              onChange={(event) => setWebsite(event.target.value)}
+            />
+            <button type="submit" disabled={busy}>
+              {busy ? 'Sending…' : 'Send'}
+            </button>
+          </form>
+        )}
+        {error && <p className="auth-message is-error">{error}</p>}
+      </div>
+    </div>
+  )
+}
+
+export function DeleteAccountModal({ open, onClose, onDeleted }) {
+  const titleId = useId()
+  const panelRef = useRef(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!open) return undefined
+    setBusy(false)
+    setError('')
+    panelRef.current?.focus()
+    function onKey(event) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  async function confirm() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const res = await authFetch('/api/auth/account', { method: 'DELETE' })
+      const data = await res.json().catch(() => null)
+      if (res.status !== 200) {
+        setError(data?.error || 'Could not delete the account')
+        return
+      }
+      onDeleted()
+    } catch {
+      setError("Couldn't delete the account")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!open) return null
+
+  return (
+    <div
+      className="auth-layer"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div
+        ref={panelRef}
+        className="auth-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <div className="auth-panel-head">
+          <h2 id={titleId}>Delete account</h2>
+          <button type="button" className="auth-text-button" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <p className="auth-message">
+          Deleting this account permanently removes your WoWsim99 account, its Battle.net link, and saved search and
+          sim history. Your Blizzard account is not affected.
+        </p>
+        {error && <p className="auth-message is-error">{error}</p>}
+        <div className="auth-actions">
+          <button type="button" className="auth-text-button" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button type="button" className="auth-danger" onClick={confirm} disabled={busy}>
+            {busy ? 'Deleting…' : 'Delete account'}
+          </button>
+        </div>
       </div>
     </div>
   )

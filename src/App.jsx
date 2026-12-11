@@ -3,6 +3,8 @@ import {
   AccountControls,
   AuthBanner,
   CharacterPicker,
+  ContactModal,
+  DeleteAccountModal,
   HistoryModal,
   SignInModal,
   authBannerText,
@@ -119,7 +121,9 @@ function characterQuery(game, selection) {
 function ownedSelection(entry) {
   const game = entry?.game === 'forever' ? 'forever' : entry?.game === 'midnight' ? 'midnight' : ''
   const region = String(entry?.region || '').toLowerCase() === 'eu' ? 'eu' : 'us'
-  const name = typeof entry?.name === 'string' ? entry.name.trim() : ''
+  const displayName = typeof entry?.name === 'string' ? entry.name.trim() : ''
+  const slug = typeof entry?.characterSlug === 'string' ? entry.characterSlug.trim() : ''
+  const name = game === 'forever' ? slug || displayName : displayName
   const realmSource = typeof entry?.realmSlug === 'string' && entry.realmSlug.trim() ? entry.realmSlug : entry?.realm
   const realm = realmSlug(realmSource)
   if (game !== 'midnight' && game !== 'forever') return null
@@ -282,6 +286,8 @@ function App() {
   const [accountOpen, setAccountOpen] = useState(false)
   const [charactersOpen, setCharactersOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [contactOpen, setContactOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [healthy, setHealthy] = useState(false)
   const [region, setRegion] = useState('US')
   const [realm, setRealm] = useState('')
@@ -616,7 +622,7 @@ function App() {
           closing={pickerClosing}
           onChoose={chooseGame}
           onClosed={onPickerClosed}
-          suspended={signInOpen || charactersOpen || historyOpen}
+          suspended={signInOpen || charactersOpen || historyOpen || contactOpen || deleteOpen}
         />
       )}
       <AuthBanner message={authBanner} onDismiss={() => setAuthBanner('')} />
@@ -672,6 +678,10 @@ function App() {
             onHistory={() => {
               setAccountOpen(false)
               setHistoryOpen(true)
+            }}
+            onDelete={() => {
+              setAccountOpen(false)
+              setDeleteOpen(true)
             }}
           />
           <div className="toggle game-switch" role="group" aria-label="Game">
@@ -734,6 +744,12 @@ function App() {
           </section>
         </div>
       </main>
+      <footer className="site-footer">
+        <p>WoWsim99 is an unaffiliated fan project and is not endorsed by Blizzard Entertainment.</p>
+        <button type="button" onClick={() => setContactOpen(true)}>
+          Contact
+        </button>
+      </footer>
       </div>
       <SignInModal
         open={signInOpen}
@@ -755,6 +771,19 @@ function App() {
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
         onSelect={selectOwnedCharacter}
+      />
+      <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />
+      <DeleteAccountModal
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onDeleted={() => {
+          setDeleteOpen(false)
+          setAccountOpen(false)
+          setCharactersOpen(false)
+          setHistoryOpen(false)
+          setUser(null)
+          setAuthBanner('Account deleted')
+        }}
       />
     </>
   )

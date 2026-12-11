@@ -13,12 +13,12 @@ API: https://github.com/themikeross-cyber/wowsim-server
 - Character sheet. The stage shows the character render returned by the API, which comes from Blizzard. The sheet also shows level, race, class, active spec, item level, stats, and specs.
 - Gear. Equipped items sit beside the render, with item icons and quality-colored names and borders. Weapons sit below the stage.
 - Ask the Armory. A question is sent with the current world. The answer includes a source line naming the guide document and section. If the guides do not cover the question, the panel says so.
-- Accounts. Sign in is optional. The header has email sign-in and Battle.net sign-in. Search, the sheet, sim, and Ask work the same way without an account. A signed-in Battle.net account can open My Characters and load a Midnight or Forever character. History lists that account's recent searches and past sims. Signed-in character lookups and finished sims are saved to that history. Create account passwords are 10 to 128 characters.
+- Accounts. Sign in is optional. The header has email sign-in and Battle.net sign-in. Search, the sheet, sim, and Ask work the same way without an account. A signed-in Battle.net account can open My Characters and load a Midnight or Forever character. Forever names use the character slug when one is present. History lists that account's recent searches and past sims. Signed-in character lookups and finished sims are saved to that history. Create account passwords are 10 to 128 characters. The account menu can delete that WoWsim99 account. The footer has a contact form and a short non-affiliation note.
 
 ## Components
 
 - `src/App.jsx` owns the world picker, the header (region, realm, name, game switch, account, and API status), loading the default character, and the Ask panel.
-- `src/Account.jsx` owns the Sign in modal, the account menu, the My Characters list, and the History modal.
+- `src/Account.jsx` owns the Sign in modal, the account menu, the My Characters list, the History modal, the contact form, and delete account.
 - `src/CharacterSheet.jsx` owns the sheet: identity, render stage, gear, stats, specs, and the shared gold frame.
 - `src/RealmCombobox.jsx` owns the realm dropdown: loading the list, type-to-filter, selection, and the slug stored for the form.
 
