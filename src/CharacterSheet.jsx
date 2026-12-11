@@ -1,3 +1,5 @@
+import ItemTooltip from './ItemTooltip.jsx'
+
 const leftSlots = [
   ['head', 'Head'],
   ['neck', 'Neck'],
@@ -61,16 +63,18 @@ function GearSlot({ label, item }) {
   const quality = item.quality ? { 'data-quality': item.quality } : {}
   return (
     <div className="gear-slot">
-      <div className="gear-icon" {...quality} aria-hidden={item.iconUrl ? undefined : true}>
-        {item.iconUrl && <img src={item.iconUrl} alt="" />}
-      </div>
-      <div className="gear-copy">
-        <p className="gear-slot-label">{label}</p>
-        <p className="gear-name" {...quality}>
-          {item.name}
-        </p>
-        {item.itemLevel != null && <p className="gear-ilvl">{item.itemLevel}</p>}
-      </div>
+      <ItemTooltip item={item} slot={label}>
+        <div className="gear-icon" {...quality} aria-hidden={item.iconUrl ? undefined : true}>
+          {item.iconUrl && <img src={item.iconUrl} alt="" />}
+        </div>
+        <div className="gear-copy">
+          <p className="gear-slot-label">{label}</p>
+          <p className="gear-name" {...quality}>
+            {item.name}
+          </p>
+          {item.itemLevel != null && <p className="gear-ilvl">{item.itemLevel}</p>}
+        </div>
+      </ItemTooltip>
     </div>
   )
 }

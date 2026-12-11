@@ -740,6 +740,139 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
+.tip-anchor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.tip-anchor:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.gear-col.is-left .tip-anchor {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.item-tooltip {
+  position: fixed;
+  z-index: 40;
+  width: min(20rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 8px 10px;
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  background: rgba(12, 10, 8, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 2px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.item-tooltip p {
+  margin: 0;
+}
+
+.item-tooltip-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.tip-gold {
+  color: #ffd100;
+}
+
+.tip-primary,
+.tip-bright {
+  color: #fff;
+}
+
+.tip-secondary {
+  color: #1eff00;
+}
+
+.tip-dim {
+  color: #9d9d9d;
+}
+
+.tip-split {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tip-split span + span {
+  margin-left: auto;
+  text-align: right;
+}
+
+.tip-set {
+  margin-top: 6px;
+}
+
+.tip-socket-type {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tip-socket-gem {
+  width: 0.55rem;
+  height: 0.55rem;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+.tip-socket-detail {
+  padding-left: 0.95rem;
+}
+
+.tip-price {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.tip-price-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tip-coin {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.7),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+.tip-coin.is-gold {
+  background: radial-gradient(circle at 35% 30%, #fff4c2, #e6b325 58%, #8a6410);
+}
+
+.tip-coin.is-silver {
+  background: radial-gradient(circle at 35% 30%, #fff, #d5d5d5 58%, #6d6d6d);
+}
+
+.tip-coin.is-copper {
+  background: radial-gradient(circle at 35% 30%, #ffd7b8, #c4783a 58%, #6a3418);
+}
+
 .sheet-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
@@ -1214,6 +1347,11 @@ button.world-card.is-midnight:focus-visible {
   }
 
   .gear-col.is-left .gear-slot {
+    flex-direction: row;
+    text-align: left;
+  }
+
+  .gear-col.is-left .tip-anchor {
     flex-direction: row;
     text-align: left;
   }
