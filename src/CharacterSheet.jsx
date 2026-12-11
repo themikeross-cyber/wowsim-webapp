@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import ItemTooltip from './ItemTooltip.jsx'
 
 const leftSlots = [
@@ -83,6 +84,236 @@ function formatNumber(value) {
   return value.toLocaleString('en-US')
 }
 
+const simTimeoutMs = 3 * 60 * 1000
+const emptySim = {
+  phase: 'idle',
+  status: '',
+  stage: '',
+  progress: 0,
+  queuePosition: null,
+  result: null,
+  error: '',
+}
+
+function fightLengthText(seconds) {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return ''
+  const minutes = Math.round(seconds / 60)
+  if (minutes >= 1) return `${minutes} min fight`
+  return `${Math.round(seconds)} sec fight`
+}
+
+function simDetailParts(result) {
+  if (!result) return []
+  const parts = []
+  if (typeof result.dpsError === 'number' && Number.isFinite(result.dpsError)) {
+    parts.push(`±${Math.round(result.dpsError).toLocaleString('en-US')}`)
+  }
+  if (typeof result.iterations === 'number' && Number.isFinite(result.iterations)) {
+    parts.push(`${Math.round(result.iterations).toLocaleString('en-US')} iterations`)
+  }
+  const fight = fightLengthText(result.fightLength)
+  if (fight) parts.push(fight)
+  if (result.simcVersion) parts.push(`simc ${result.simcVersion}`)
+  return parts
+}
+
+function simStatusText(view) {
+  if (view.status === 'queued') {
+    return view.queuePosition != null ? `Queued (position ${view.queuePosition})` : 'Queued'
+  }
+  const stage = view.stage || 'Simulating'
+  const percent = Math.max(0, Math.min(100, Math.round(view.progress || 0)))
+  return `Sim in progress: ${stage} ${percent}%`
+}
+
+function SimPanel({ character, game }) {
+  const forever = game === 'forever'
+  const [view, setView] = useState(emptySim)
+  const [jobId, setJobId] = useState(null)
+  const runRef = useRef(0)
+  const startedRef = useRef(0)
+  const abortRef = useRef(null)
+  const identity = `${game}|${character.region ?? ''}|${character.realm ?? ''}|${character.name ?? ''}`
+
+  useEffect(() => {
+    setView(emptySim)
+    setJobId(null)
+    return () => {
+      runRef.current += 1
+      abortRef.current?.abort()
+    }
+  }, [identity])
+
+  useEffect(() => {
+    if (!jobId || forever) return undefined
+    const token = runRef.current
+    const controller = new AbortController()
+    abortRef.current = controller
+    let ignore = false
+    let polling = false
+
+    async function poll() {
+      if (ignore || polling || runRef.current !== token) return
+      if (Date.now() - startedRef.current >= simTimeoutMs) {
+        setView({ ...emptySim, phase: 'error', error: 'Sim timed out, try again' })
+        setJobId(null)
+        return
+      }
+      polling = true
+      try {
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/sim/${encodeURIComponent(jobId)}`, {
+          signal: controller.signal,
+        })
+        const data = await res.json().catch(() => null)
+        if (ignore || runRef.current !== token) return
+        if (!res.ok) {
+          setView({ ...emptySim, phase: 'error', error: data?.error || 'Sim failed' })
+          setJobId(null)
+          return
+        }
+        if (data?.status === 'done') {
+          setView({ ...emptySim, phase: 'done', status: 'done', progress: 100, result: data.result ?? null })
+          setJobId(null)
+          return
+        }
+        if (data?.status === 'error') {
+          setView({ ...emptySim, phase: 'error', error: data?.error || 'Sim failed' })
+          setJobId(null)
+          return
+        }
+        setView({
+          phase: 'running',
+          status: data?.status === 'queued' ? 'queued' : 'running',
+          stage: typeof data?.stage === 'string' ? data.stage : '',
+          progress: typeof data?.progress === 'number' ? data.progress : 0,
+          queuePosition: typeof data?.queuePosition === 'number' ? data.queuePosition : null,
+          result: null,
+          error: '',
+        })
+      } catch (error) {
+        if (ignore || error?.name === 'AbortError' || runRef.current !== token) return
+        setView({ ...emptySim, phase: 'error', error: 'Sim failed' })
+        setJobId(null)
+      } finally {
+        polling = false
+      }
+    }
+
+    poll()
+    const timer = setInterval(poll, 1000)
+    return () => {
+      ignore = true
+      clearInterval(timer)
+      controller.abort()
+    }
+  }, [jobId, forever])
+
+  async function onRun() {
+    if (forever || view.phase === 'running') return
+    const token = ++runRef.current
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+    startedRef.current = Date.now()
+    setJobId(null)
+    setView({ ...emptySim, phase: 'running', status: 'queued' })
+
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/sim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          region: character.region ?? '',
+          realm: character.realm ?? '',
+          name: character.name ?? '',
+          game: 'midnight',
+        }),
+      })
+      const data = await res.json().catch(() => null)
+      if (runRef.current !== token) return
+      if (Date.now() - startedRef.current >= simTimeoutMs) {
+        setView({ ...emptySim, phase: 'error', error: 'Sim timed out, try again' })
+        return
+      }
+      if (res.status === 429) {
+        setView({ ...emptySim, phase: 'error', error: 'Sim queue is full, try again shortly' })
+        return
+      }
+      if (!res.ok || !data?.jobId) {
+        setView({ ...emptySim, phase: 'error', error: data?.error || 'Sim failed' })
+        return
+      }
+      setJobId(data.jobId)
+    } catch (error) {
+      if (runRef.current !== token || error?.name === 'AbortError') return
+      setView({ ...emptySim, phase: 'error', error: 'Sim failed' })
+    }
+  }
+
+  const running = view.phase === 'running'
+  const label = forever || view.phase === 'idle'
+    ? 'Run Sim'
+    : running
+      ? 'Simulating...'
+      : view.phase === 'done'
+        ? 'RE-SIM'
+        : 'RETRY'
+  const progress = Math.max(0, Math.min(100, Math.round(view.progress || 0)))
+  const dps = view.phase === 'done' && typeof view.result?.dps === 'number'
+    ? Math.round(view.result.dps).toLocaleString('en-US')
+    : '—'
+  const detail = view.phase === 'done' ? simDetailParts(view.result) : []
+
+  return (
+    <aside className="sim-panel" aria-label="Sim">
+      <button
+        type="button"
+        disabled={forever || running}
+        aria-busy={running ? true : undefined}
+        onClick={onRun}
+      >
+        {label}
+      </button>
+      <div className="sim-status" aria-live="polite">
+        {forever ? (
+          <p className="sim-banner">Sim not available for WoW Forever at this time</p>
+        ) : running ? (
+          <>
+            <div
+              className="sim-bar"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress}
+              aria-label={simStatusText(view)}
+            >
+              <span style={{ width: `${progress}%` }} />
+            </div>
+            <p className="sim-stage">{simStatusText(view)}</p>
+          </>
+        ) : view.error ? (
+          <p className="sim-error">{view.error}</p>
+        ) : (
+          <>
+            <p className="sim-dps">
+              <span>DPS</span>
+              <strong>{dps}</strong>
+            </p>
+            <p className="sim-detail">
+              {detail.length > 0
+                ? detail.map((part, index) => (
+                  <span key={part}>{index > 0 ? ` · ${part}` : part}</span>
+                ))
+                : '\u00a0'}
+            </p>
+          </>
+        )}
+      </div>
+    </aside>
+  )
+}
+
 function visibleStats(stats) {
   return STAT_FIELDS.flatMap((field) => {
     if (field.key === 'primary') {
@@ -135,7 +366,7 @@ function RuneCircle() {
   )
 }
 
-function CharacterSheet({ character, note }) {
+function CharacterSheet({ character, note, game }) {
   if (!character) {
     return (
       <section className="sheet ornate" aria-label="Character sheet">
@@ -176,13 +407,7 @@ function CharacterSheet({ character, note }) {
               </span>
             </p>
           )}
-          <aside className="sim-panel" aria-label="Sim">
-            <button type="button">Run Sim</button>
-            <p className="sim-dps">
-              <span>DPS</span>
-              <strong>—</strong>
-            </p>
-          </aside>
+          <SimPanel character={character} game={game} />
         </div>
       </div>
 

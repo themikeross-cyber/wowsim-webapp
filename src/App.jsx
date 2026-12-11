@@ -445,6 +445,7 @@ function App() {
               key={character?.name ?? 'loading'}
               character={character}
               note={characterNote}
+              game={game}
             />
           )}
           <section className="guide ornate" aria-label="Ask the Armory">
