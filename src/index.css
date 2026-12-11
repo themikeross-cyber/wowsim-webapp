@@ -114,23 +114,84 @@ header {
 
 .wordmark {
   margin: 0;
-  font-family: var(--display);
   font-size: 1.35rem;
+  line-height: 1;
+}
+
+.wordmark-crest {
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+}
+
+.wordmark-num,
+.wordmark-name {
+  grid-area: 1 / 1;
+}
+
+.wordmark-num {
+  z-index: 0;
+  font-family: var(--display);
+  font-size: 1.8em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  color: #8e98a2;
+  background-image:
+    linear-gradient(
+      105deg,
+      transparent 0%,
+      transparent 46%,
+      rgba(255, 255, 255, 0.92) 50%,
+      transparent 54%,
+      transparent 100%
+    ),
+    linear-gradient(180deg, #5c656e 0%, #7e8790 34%, #d5dde5 70%, #aeb6be 100%);
+  background-size: 240% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 160% 0, 0 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter:
+    drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.85))
+    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.38));
+  pointer-events: none;
+  user-select: none;
+}
+
+.wordmark-num.is-sheen {
+  animation: wordmark-sheen 3.4s ease-in-out 1 forwards;
+}
+
+.wordmark-name {
+  position: relative;
+  z-index: 1;
+  margin-right: -0.22em;
+  font-family: var(--display);
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--gold-bright);
-  filter: drop-shadow(0 1px 0 #5a3e12) drop-shadow(0 0 10px rgba(230, 193, 90, 0.35));
+  filter:
+    drop-shadow(0 0 1px rgba(0, 0, 0, 0.9))
+    drop-shadow(0 1px 0 #5a3e12)
+    drop-shadow(0 0 10px rgba(230, 193, 90, 0.35));
 }
 
 @supports (background-clip: text) {
-  .wordmark {
+  .wordmark-name {
     background-image: linear-gradient(180deg, #fff8e6 0%, #f3d78a 40%, #a97832 70%, #f6e2aa 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
   }
+}
+
+@keyframes wordmark-sheen {
+  from { background-position: 160% 0, 0 0; }
+  to { background-position: -70% 0, 0 0; }
 }
 
 .armory-search {
@@ -1300,6 +1361,10 @@ button.world-card.is-midnight:focus-visible {
 
   .wordmark {
     font-size: 1.15rem;
+  }
+
+  .wordmark-name {
+    margin-right: -0.16em;
     letter-spacing: 0.16em;
   }
 
@@ -1439,6 +1504,10 @@ button.world-card.is-midnight:focus-visible {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+
+  .wordmark-num.is-sheen {
+    animation: none;
   }
 
   .realm-list {

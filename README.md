@@ -1,8 +1,8 @@
-# WowSim
+# WoWsim99
 
-WowSim is the frontend for a World of Warcraft armory. Each visit opens a world picker. Midnight is retail, and Forever is classic progression from levels 1-60. After a world is chosen, the page loads that world's default character from the API and shows them on a cinematic sheet. If the live profile is unavailable, the sheet falls back to a labeled sample. An Ask panel answers gear questions for the chosen world and cites the guide it used.
+WoWsim99 is the frontend for a World of Warcraft armory. Each visit opens a world picker. Midnight is retail, and Forever is classic progression from levels 1-60. After a world is chosen, the page loads that world's default character from the API and shows them on a cinematic sheet. If the live profile is unavailable, the sheet falls back to a labeled sample. An Ask panel answers gear questions for the chosen world and cites the guide it used.
 
-Live app: https://wowsim-webapp.onrender.com
+Live app: https://www.wowsim99.app
 
 API: https://github.com/themikeross-cyber/wowsim-server
 
@@ -59,4 +59,4 @@ TODO: add screenshots of the Midnight sheet, the Forever sheet, and the realm co
 
 ## Credits
 
-Character data, item icons, and character renders come from Blizzard's official API. WowSim is an unaffiliated fan project and is not endorsed by Blizzard Entertainment.
+Character data, item icons, and character renders come from Blizzard's official API. WoWsim99 is an unaffiliated fan project and is not endorsed by Blizzard Entertainment.

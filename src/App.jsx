@@ -3,6 +3,34 @@ import CharacterSheet, { FrameFiligree } from './CharacterSheet.jsx'
 import RealmCombobox from './RealmCombobox.jsx'
 import { foreverSample, midnightSample } from './sampleCharacter.js'
 
+function playWordmarkSheen(mark) {
+  if (!mark || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  mark.classList.remove('is-sheen')
+  void mark.offsetWidth
+  mark.classList.add('is-sheen')
+}
+
+function Wordmark() {
+  const numRef = useRef(null)
+
+  useEffect(() => {
+    playWordmarkSheen(numRef.current)
+  }, [])
+
+  return (
+    <h1
+      className="wordmark"
+      aria-label="WoWsim99"
+      onMouseEnter={() => playWordmarkSheen(numRef.current)}
+    >
+      <span className="wordmark-crest" aria-hidden="true">
+        <span className="wordmark-num" ref={numRef}>99</span>
+        <span className="wordmark-name">WowSim</span>
+      </span>
+    </h1>
+  )
+}
+
 const EMBERS = [
   { left: '7%', top: '72%', size: '3px', delay: '0s', duration: '17s', drift: '16px' },
   { left: '14%', top: '84%', size: '2px', delay: '-4s', duration: '21s', drift: '-12px' },
@@ -152,7 +180,7 @@ function WorldPicker({ closing, onChoose, onClosed }) {
     >
       <div className="world-panel ornate">
         <FrameFiligree />
-        <p className="world-kicker">WOWSIM</p>
+        <p className="world-kicker">WoWsim99</p>
         <h2 id="choose-world-title" className="world-title">
           Choose Your World
         </h2>
@@ -354,7 +382,7 @@ function App() {
       <Backdrop />
       <div className="app-frame" inert={pickerOpen ? true : undefined}>
       <header>
-        <h1 className="wordmark">WowSim</h1>
+        <Wordmark />
         <form className="armory-search" onSubmit={onCharacterSearch}>
           <select
             aria-label="Region"
