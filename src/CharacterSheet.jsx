@@ -292,6 +292,7 @@ function SimPanel({ character, game }) {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/sim`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         signal: controller.signal,
         body: JSON.stringify({
           region: character.region ?? '',

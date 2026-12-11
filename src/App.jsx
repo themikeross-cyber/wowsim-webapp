@@ -3,6 +3,7 @@ import {
   AccountControls,
   AuthBanner,
   CharacterPicker,
+  HistoryModal,
   SignInModal,
   authBannerText,
   authFetch,
@@ -95,6 +96,36 @@ function liveCharacterMessage(status, data) {
   if (status === 400) return data?.error || "Couldn't load the live character"
   if (status === 501) return 'Forever armory is not available right now'
   return "Couldn't load the live character"
+}
+
+function realmSlug(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/\s+/g, '-')
+}
+
+function characterQuery(game, selection) {
+  const params = new URLSearchParams({
+    game,
+    region: selection.region,
+    name: selection.name,
+  })
+  if (game === 'midnight' && selection.realm) params.set('realm', selection.realm)
+  return params.toString()
+}
+
+function ownedSelection(entry) {
+  const game = entry?.game === 'forever' ? 'forever' : entry?.game === 'midnight' ? 'midnight' : ''
+  const region = String(entry?.region || '').toLowerCase() === 'eu' ? 'eu' : 'us'
+  const name = typeof entry?.name === 'string' ? entry.name.trim() : ''
+  const realmSource = typeof entry?.realmSlug === 'string' && entry.realmSlug.trim() ? entry.realmSlug : entry?.realm
+  const realm = realmSlug(realmSource)
+  if (game !== 'midnight' && game !== 'forever') return null
+  if (!name) return null
+  if (game === 'midnight' && !realm) return null
+  return { game, region, realm: game === 'midnight' ? realm : '', name }
 }
 
 function defaultCharacterQuery(game) {
@@ -250,6 +281,7 @@ function App() {
   const [signInOpen, setSignInOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [charactersOpen, setCharactersOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [healthy, setHealthy] = useState(false)
   const [region, setRegion] = useState('US')
   const [realm, setRealm] = useState('')
@@ -269,12 +301,7 @@ function App() {
     const controller = new AbortController()
     let ignore = false
     const query = selected
-      ? new URLSearchParams({
-          game: requested,
-          region: selected.region,
-          realm: selected.realm,
-          name: selected.name,
-        }).toString()
+      ? characterQuery(requested, selected)
       : defaultCharacterQuery(requested)
 
     setCharacter(null)
@@ -282,6 +309,7 @@ function App() {
 
     fetch(`${import.meta.env.VITE_API_URL}/api/character?${query}`, {
       signal: controller.signal,
+      credentials: 'include',
     })
       .then(async (res) => {
         if (ignore || searchRequestRef.current !== requestId) return
@@ -376,7 +404,7 @@ function App() {
     if (pending && pending.game === game) {
       setCharacterName(pending.name)
       setRegion(pending.region === 'eu' ? 'EU' : 'US')
-      setRealm(pending.realm)
+      if (pending.realm) setRealm(pending.realm)
     } else {
       setCharacterName('')
       pendingCharacterRef.current = null
@@ -418,18 +446,15 @@ function App() {
     setPickerClosing(true)
   }
 
-  async function loadLiveCharacter({ region: nextRegion, realm: nextRealm, name }) {
+  async function loadLiveCharacter(selection) {
     const requestId = ++searchRequestRef.current
-    const params = new URLSearchParams({
-      game: 'midnight',
-      region: nextRegion,
-      realm: nextRealm,
-      name,
-    })
+    const params = characterQuery(selection.game, selection)
     setSearching(true)
     setSearchError('')
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/character?${params}`)
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/character?${params}`, {
+        credentials: 'include',
+      })
       const data = await res.json().catch(() => null)
       if (searchRequestRef.current !== requestId) return
       if (res.status === 200) {
@@ -448,28 +473,29 @@ function App() {
   }
 
   function selectOwnedCharacter(entry) {
-    const regionCode = String(entry?.region || '').toLowerCase() === 'eu' ? 'eu' : 'us'
-    const realmSlug = typeof entry?.realmSlug === 'string' ? entry.realmSlug.trim() : ''
-    const name = typeof entry?.name === 'string' ? entry.name.trim() : ''
-    if (!name || !realmSlug) return
+    const selection = ownedSelection(entry)
+    if (!selection) return
     setCharactersOpen(false)
+    setHistoryOpen(false)
     setAccountOpen(false)
-    setRegion(regionCode === 'eu' ? 'EU' : 'US')
-    setRealm(realmSlug)
-    setCharacterName(name)
+    setRegion(selection.region === 'eu' ? 'EU' : 'US')
+    if (selection.realm) setRealm(selection.realm)
+    setCharacterName(selection.name)
     setSearchError('')
     closePicker()
-    if (game !== 'midnight') {
-      pendingCharacterRef.current = { game: 'midnight', region: regionCode, realm: realmSlug, name }
-      setGame('midnight')
+    if (game !== selection.game) {
+      pendingCharacterRef.current = selection
+      setGame(selection.game)
       return
     }
-    void loadLiveCharacter({ region: regionCode, realm: realmSlug, name })
+    pendingCharacterRef.current = null
+    void loadLiveCharacter(selection)
   }
 
   async function onSignOut() {
     setAccountOpen(false)
     setCharactersOpen(false)
+    setHistoryOpen(false)
     setAuthBanner('')
     try {
       await authFetch('/api/auth/logout', { method: 'POST' })
@@ -550,7 +576,9 @@ function App() {
     setSearchError('')
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/character?${params}`)
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/character?${params}`, {
+        credentials: 'include',
+      })
       const data = await res.json().catch(() => null)
       if (searchRequestRef.current !== requestId) return
 
@@ -588,7 +616,7 @@ function App() {
           closing={pickerClosing}
           onChoose={chooseGame}
           onClosed={onPickerClosed}
-          suspended={signInOpen || charactersOpen}
+          suspended={signInOpen || charactersOpen || historyOpen}
         />
       )}
       <AuthBanner message={authBanner} onDismiss={() => setAuthBanner('')} />
@@ -640,6 +668,10 @@ function App() {
             onCharacters={() => {
               setAccountOpen(false)
               setCharactersOpen(true)
+            }}
+            onHistory={() => {
+              setAccountOpen(false)
+              setHistoryOpen(true)
             }}
           />
           <div className="toggle game-switch" role="group" aria-label="Game">
@@ -717,6 +749,11 @@ function App() {
         open={charactersOpen}
         region={region}
         onClose={() => setCharactersOpen(false)}
+        onSelect={selectOwnedCharacter}
+      />
+      <HistoryModal
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
         onSelect={selectOwnedCharacter}
       />
     </>

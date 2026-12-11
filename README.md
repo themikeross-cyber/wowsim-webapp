@@ -13,12 +13,12 @@ API: https://github.com/themikeross-cyber/wowsim-server
 - Character sheet. The stage shows the character render returned by the API, which comes from Blizzard. The sheet also shows level, race, class, active spec, item level, stats, and specs.
 - Gear. Equipped items sit beside the render, with item icons and quality-colored names and borders. Weapons sit below the stage.
 - Ask the Armory. A question is sent with the current world. The answer includes a source line naming the guide document and section. If the guides do not cover the question, the panel says so.
-- Accounts. Sign in is optional. The header has email sign-in and Battle.net sign-in. Search, the sheet, sim, and Ask work the same way without an account. A signed-in Battle.net account can open My Characters and load one of those Midnight characters.
+- Accounts. Sign in is optional. The header has email sign-in and Battle.net sign-in. Search, the sheet, sim, and Ask work the same way without an account. A signed-in Battle.net account can open My Characters and load a Midnight or Forever character. History lists that account's recent searches and past sims. Signed-in character lookups and finished sims are saved to that history. Create account passwords are 10 to 128 characters.
 
 ## Components
 
 - `src/App.jsx` owns the world picker, the header (region, realm, name, game switch, account, and API status), loading the default character, and the Ask panel.
-- `src/Account.jsx` owns the Sign in modal, the account menu, and the My Characters list.
+- `src/Account.jsx` owns the Sign in modal, the account menu, the My Characters list, and the History modal.
 - `src/CharacterSheet.jsx` owns the sheet: identity, render stage, gear, stats, specs, and the shared gold frame.
 - `src/RealmCombobox.jsx` owns the realm dropdown: loading the list, type-to-filter, selection, and the slug stored for the form.
 
@@ -38,6 +38,8 @@ npm run dev
 ```
 
 Copy `.env.example` to `.env` and set `VITE_API_URL` to the API origin. The name of the variable is `VITE_API_URL`. No other frontend env vars are required.
+
+`vercel.json` sends security headers on every route: HSTS, `nosniff`, frame denial, a strict referrer policy, a locked-down permissions policy, and a content security policy for this app, `https://api.wowsim99.app`, local API origins, Blizzard and Wowhead images, and Google fonts.
 
 Other scripts:
 

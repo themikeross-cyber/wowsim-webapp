@@ -48,7 +48,17 @@ export function AuthBanner({ message, onDismiss }) {
   )
 }
 
-export function AccountControls({ user, region, menuOpen, onToggleMenu, onCloseMenu, onSignIn, onSignOut, onCharacters }) {
+export function AccountControls({
+  user,
+  region,
+  menuOpen,
+  onToggleMenu,
+  onCloseMenu,
+  onSignIn,
+  onSignOut,
+  onCharacters,
+  onHistory,
+}) {
   const rootRef = useRef(null)
 
   useEffect(() => {
@@ -97,6 +107,9 @@ export function AccountControls({ user, region, menuOpen, onToggleMenu, onCloseM
               Connect Battle.net
             </button>
           )}
+          <button type="button" role="menuitem" onClick={onHistory}>
+            History
+          </button>
           <button type="button" role="menuitem" onClick={onSignOut}>
             Sign out
           </button>
@@ -231,9 +244,12 @@ function SignInForm({ onSignedIn }) {
           <input
             type="password"
             autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+            minLength={mode === 'register' ? 10 : undefined}
+            maxLength={mode === 'register' ? 128 : undefined}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
+          {mode === 'register' && <span className="auth-hint">At least 10 characters</span>}
         </label>
         <button type="submit" disabled={busy}>
           {submitLabel}
@@ -297,6 +313,19 @@ export function SignInModal({ open, region, onClose, onSignedIn }) {
   )
 }
 
+function worldOf(value) {
+  return value === 'forever' ? 'forever' : 'midnight'
+}
+
+function worldLabel(value) {
+  return worldOf(value) === 'forever' ? 'Forever' : 'Midnight'
+}
+
+function WorldBadge({ game }) {
+  const world = worldOf(game)
+  return <span className={`world-badge is-${world}`}>{worldLabel(world)}</span>
+}
+
 function characterMeta(character) {
   return [
     character.level != null ? `Level ${character.level}` : '',
@@ -308,10 +337,60 @@ function characterMeta(character) {
     .join(' · ')
 }
 
+function relativeTime(value) {
+  const time = new Date(value).getTime()
+  if (!Number.isFinite(time)) return ''
+  const delta = Math.max(0, Date.now() - time)
+  const minute = 60 * 1000
+  const hour = 60 * minute
+  const day = 24 * hour
+  if (delta < minute) return 'just now'
+  if (delta < hour) {
+    const minutes = Math.floor(delta / minute)
+    return minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`
+  }
+  if (delta < day) {
+    const hours = Math.floor(delta / hour)
+    return hours === 1 ? '1 hour ago' : `${hours} hours ago`
+  }
+  const days = Math.floor(delta / day)
+  if (days < 30) return days === 1 ? '1 day ago' : `${days} days ago`
+  const months = Math.floor(days / 30)
+  if (months < 12) return months === 1 ? '1 month ago' : `${months} months ago`
+  const years = Math.floor(days / 365)
+  return years === 1 ? '1 year ago' : `${years} years ago`
+}
+
+function metricLabel(value, label) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return ''
+  return `${Math.round(value).toLocaleString('en-US')} ${label}`
+}
+
+function searchMeta(row) {
+  return [
+    row.level != null ? `Level ${row.level}` : '',
+    row.className || '',
+    row.realm || '',
+    row.region ? String(row.region).toUpperCase() : '',
+    relativeTime(row.searchedAt),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function simMeta(row) {
+  const engine = [row.engine, row.engineVersion].filter(Boolean).join(' ')
+  const hps = typeof row.hps === 'number' && row.hps > 0 ? metricLabel(row.hps, 'HPS') : ''
+  return [row.spec || '', metricLabel(row.dps, 'DPS'), hps, engine, relativeTime(row.createdAt)]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 export function CharacterPicker({ open, region, onClose, onSelect }) {
   const titleId = useId()
   const panelRef = useRef(null)
   const [query, setQuery] = useState('')
+  const [world, setWorld] = useState('all')
   const [characters, setCharacters] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -336,6 +415,7 @@ export function CharacterPicker({ open, region, onClose, onSelect }) {
     setExpired(false)
     setCharacters([])
     setQuery('')
+    setWorld('all')
     authFetch('/api/auth/characters', { signal: controller.signal })
       .then(async (res) => {
         const data = await res.json().catch(() => null)
@@ -367,15 +447,16 @@ export function CharacterPicker({ open, region, onClose, onSelect }) {
   if (!open) return null
 
   const needle = query.trim().toLowerCase()
+  const inWorld = world === 'all' ? characters : characters.filter((character) => worldOf(character.game) === world)
   const visible = needle
-    ? characters.filter((character) => {
+    ? inWorld.filter((character) => {
         const haystack = [character.name, character.className, character.realm, character.region]
           .filter(Boolean)
           .join(' ')
           .toLowerCase()
         return haystack.includes(needle)
       })
-    : characters
+    : inWorld
 
   return (
     <div
@@ -407,6 +488,17 @@ export function CharacterPicker({ open, region, onClose, onSelect }) {
         )}
         {!loading && !expired && !error && (
           <>
+            <div className="game-switch is-triple" role="group" aria-label="World">
+              <button type="button" aria-pressed={world === 'all'} onClick={() => setWorld('all')}>
+                All
+              </button>
+              <button type="button" aria-pressed={world === 'midnight'} onClick={() => setWorld('midnight')}>
+                Midnight
+              </button>
+              <button type="button" aria-pressed={world === 'forever'} onClick={() => setWorld('forever')}>
+                Forever
+              </button>
+            </div>
             <input
               type="search"
               aria-label="Filter characters"
@@ -421,15 +513,161 @@ export function CharacterPicker({ open, region, onClose, onSelect }) {
             ) : (
               <ul className="character-list">
                 {visible.map((character) => (
-                  <li key={`${character.region}-${character.realmSlug}-${character.name}`}>
+                  <li key={`${worldOf(character.game)}-${character.region}-${character.realmSlug}-${character.name}`}>
                     <button type="button" className="character-row" onClick={() => onSelect(character)}>
-                      <strong>{character.name}</strong>
+                      <span className="character-row-name">
+                        <strong>{character.name}</strong>
+                        <WorldBadge game={character.game} />
+                      </span>
                       <span>{characterMeta(character)}</span>
                     </button>
                   </li>
                 ))}
               </ul>
             )}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function HistoryModal({ open, onClose, onSelect }) {
+  const titleId = useId()
+  const panelRef = useRef(null)
+  const [tab, setTab] = useState('searches')
+  const [searches, setSearches] = useState([])
+  const [sims, setSims] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [clearing, setClearing] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!open) return undefined
+    panelRef.current?.focus()
+    function onKey(event) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  useEffect(() => {
+    if (!open) return undefined
+    const controller = new AbortController()
+    let ignore = false
+    setLoading(true)
+    setClearing(false)
+    setError('')
+    setSearches([])
+    setSims([])
+    setTab('searches')
+    authFetch('/api/auth/history', { signal: controller.signal })
+      .then(async (res) => {
+        const data = await res.json().catch(() => null)
+        if (ignore) return
+        if (!res.ok) {
+          setError(data?.error || 'Could not load history')
+          return
+        }
+        setSearches(Array.isArray(data?.searches) ? data.searches : [])
+        setSims(Array.isArray(data?.sims) ? data.sims : [])
+      })
+      .catch((error) => {
+        if (ignore || error?.name === 'AbortError') return
+        setError('Could not load history')
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false)
+      })
+    return () => {
+      ignore = true
+      controller.abort()
+    }
+  }, [open])
+
+  async function clearHistory() {
+    if (clearing || (searches.length === 0 && sims.length === 0)) return
+    setClearing(true)
+    setError('')
+    try {
+      const res = await authFetch('/api/auth/history', { method: 'DELETE' })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setError(data?.error || 'Could not clear history')
+        return
+      }
+      setSearches([])
+      setSims([])
+    } catch {
+      setError('Could not clear history')
+    } finally {
+      setClearing(false)
+    }
+  }
+
+  if (!open) return null
+
+  const rows = tab === 'sims' ? sims : searches
+
+  return (
+    <div
+      className="auth-layer"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div
+        ref={panelRef}
+        className="auth-panel is-wide"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <div className="auth-panel-head">
+          <h2 id={titleId}>History</h2>
+          <button type="button" className="auth-text-button" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        {loading && <p className="auth-message">Loading history...</p>}
+        {error && <p className="auth-message is-error">{error}</p>}
+        {!loading && (
+          <>
+            <div className="game-switch" role="group" aria-label="History">
+              <button type="button" aria-pressed={tab === 'searches'} onClick={() => setTab('searches')}>
+                Searches
+              </button>
+              <button type="button" aria-pressed={tab === 'sims'} onClick={() => setTab('sims')}>
+                Sims
+              </button>
+            </div>
+            {rows.length === 0 ? (
+              error ? null : <p className="auth-message">{tab === 'sims' ? 'No past sims.' : 'No recent searches.'}</p>
+            ) : (
+              <ul className="character-list">
+                {rows.map((row) => (
+                  <li key={row.id ?? `${row.game}-${row.region}-${row.realm}-${row.name}-${row.searchedAt || row.createdAt}`}>
+                    <button type="button" className="character-row" onClick={() => onSelect(row)}>
+                      <span className="character-row-name">
+                        <strong>{row.name}</strong>
+                        <WorldBadge game={row.game} />
+                      </span>
+                      <span>{tab === 'sims' ? simMeta(row) : searchMeta(row)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button
+              type="button"
+              className="auth-clear"
+              onClick={clearHistory}
+              disabled={clearing || (searches.length === 0 && sims.length === 0)}
+            >
+              {clearing ? 'Clearing…' : 'Clear history'}
+            </button>
           </>
         )}
       </div>

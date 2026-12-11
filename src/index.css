@@ -516,6 +516,61 @@ header {
   box-shadow: none;
 }
 
+.character-row .character-row-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.character-row-name strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.character-row .world-badge {
+  flex: none;
+  padding: 1px 7px;
+  color: var(--muted);
+  font-family: var(--display);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid rgba(230, 193, 90, 0.28);
+  border-radius: 999px;
+}
+
+.character-row .world-badge.is-midnight {
+  color: var(--gold-bright);
+  border-color: rgba(230, 193, 90, 0.45);
+}
+
+.character-row .world-badge.is-forever {
+  color: #c5d0da;
+  border-color: rgba(180, 198, 214, 0.4);
+}
+
+.auth-hint {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.auth-panel.is-wide {
+  width: min(32rem, 100%);
+}
+
+.auth-clear {
+  width: 100%;
+  margin-top: 14px;
+}
+
 .character-row strong {
   font-family: var(--display);
   letter-spacing: 0.04em;
@@ -593,6 +648,22 @@ header {
 .game-switch button:hover:not(:disabled) {
   background: transparent;
   transform: none;
+}
+
+.game-switch.is-triple {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.game-switch.is-triple::before {
+  width: calc((100% - 6px) / 3);
+}
+
+.game-switch.is-triple:has(button:nth-child(2)[aria-pressed='true'])::before {
+  left: calc(3px + (100% - 6px) / 3);
+}
+
+.game-switch.is-triple:has(button:nth-child(3)[aria-pressed='true'])::before {
+  left: calc(3px + 2 * (100% - 6px) / 3);
 }
 
 main {
