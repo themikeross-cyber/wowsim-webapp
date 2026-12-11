@@ -51,7 +51,7 @@ Planned, not built yet:
 
 - Item tooltips
 - Gear swapping
-- Run Sim with charts (the sheet has a Run Sim button today, and it does not run a sim)
+- Sim result charts. Run Sim works for Midnight and Forever. Charts are not built yet.
 
 ## Screenshots
 

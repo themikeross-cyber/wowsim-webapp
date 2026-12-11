@@ -102,19 +102,89 @@ function fightLengthText(seconds) {
   return `${Math.round(seconds)} sec fight`
 }
 
+function finiteMetric(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function metricText(value) {
+  const metric = finiteMetric(value)
+  if (metric == null) return '—'
+  return Math.round(metric).toLocaleString('en-US')
+}
+
+function simHeadline(result) {
+  const dps = finiteMetric(result?.dps)
+  const hps = finiteMetric(result?.hps)
+  const healingLeads = hps != null && dps != null && hps > dps
+  const primary = healingLeads ? { label: 'HPS', value: hps } : { label: 'DPS', value: dps }
+  const both = dps != null && dps > 0 && hps != null && hps > 0
+  const secondary = both
+    ? healingLeads
+      ? { label: 'DPS', value: dps }
+      : { label: 'HPS', value: hps }
+    : null
+  return { primary, secondary }
+}
+
+function oomText(seconds) {
+  if (typeof seconds !== 'number' || !(seconds > 0)) return ''
+  const rounded = Math.round(seconds * 10) / 10
+  if (rounded <= 0) return ''
+  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
+  return `${text} sec OOM`
+}
+
 function simDetailParts(result) {
   if (!result) return []
   const parts = []
-  if (typeof result.dpsError === 'number' && Number.isFinite(result.dpsError)) {
+  if (finiteMetric(result.dpsError) != null) {
     parts.push(`±${Math.round(result.dpsError).toLocaleString('en-US')}`)
   }
-  if (typeof result.iterations === 'number' && Number.isFinite(result.iterations)) {
+  if (finiteMetric(result.iterations) != null) {
     parts.push(`${Math.round(result.iterations).toLocaleString('en-US')} iterations`)
   }
   const fight = fightLengthText(result.fightLength)
   if (fight) parts.push(fight)
-  if (result.simcVersion) parts.push(`simc ${result.simcVersion}`)
+  if (typeof result.spec === 'string' && result.spec.trim()) parts.push(result.spec.trim())
+  if (result.engine === 'wowsims' && result.engineVersion) {
+    parts.push(`wowsims ${result.engineVersion}`)
+  } else if (result.simcVersion) {
+    parts.push(`simc ${result.simcVersion}`)
+  }
+  const oom = oomText(result.secondsOom)
+  if (oom) parts.push(oom)
   return parts
+}
+
+function abilityRate(row) {
+  if (finiteMetric(row?.hps) != null) return { kind: 'HPS', value: row.hps }
+  if (finiteMetric(row?.dps) != null) return { kind: 'DPS', value: row.dps }
+  return null
+}
+
+function SimBreakdown({ rows }) {
+  if (!Array.isArray(rows) || rows.length === 0) return null
+  return (
+    <ul className="sim-breakdown">
+      {rows.map((row, index) => {
+        const rate = abilityRate(row)
+        const percent = finiteMetric(row?.percent) ?? 0
+        const width = Math.max(0, Math.min(100, percent))
+        return (
+          <li key={`${row?.name ?? 'ability'}-${index}`}>
+            <span className="sim-ability">{row?.name}</span>
+            <span className="sim-ability-rate">
+              {rate ? `${metricText(rate.value)} ${rate.kind}` : ''}
+            </span>
+            <span className="sim-ability-pct">{percent}%</span>
+            <span className="sim-ability-bar" aria-hidden="true">
+              <span style={{ width: `${width}%` }} />
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+  )
 }
 
 function simStatusText(view) {
@@ -127,7 +197,6 @@ function simStatusText(view) {
 }
 
 function SimPanel({ character, game }) {
-  const forever = game === 'forever'
   const [view, setView] = useState(emptySim)
   const [jobId, setJobId] = useState(null)
   const runRef = useRef(0)
@@ -145,7 +214,7 @@ function SimPanel({ character, game }) {
   }, [identity])
 
   useEffect(() => {
-    if (!jobId || forever) return undefined
+    if (!jobId) return undefined
     const token = runRef.current
     const controller = new AbortController()
     abortRef.current = controller
@@ -206,10 +275,11 @@ function SimPanel({ character, game }) {
       clearInterval(timer)
       controller.abort()
     }
-  }, [jobId, forever])
+  }, [jobId])
 
   async function onRun() {
-    if (forever || view.phase === 'running') return
+    if (view.phase === 'running') return
+    if (game !== 'midnight' && game !== 'forever') return
     const token = ++runRef.current
     abortRef.current?.abort()
     const controller = new AbortController()
@@ -225,9 +295,9 @@ function SimPanel({ character, game }) {
         signal: controller.signal,
         body: JSON.stringify({
           region: character.region ?? '',
-          realm: character.realm ?? '',
           name: character.name ?? '',
-          game: 'midnight',
+          game,
+          ...(game === 'midnight' ? { realm: character.realm ?? '' } : {}),
         }),
       })
       const data = await res.json().catch(() => null)
@@ -252,7 +322,7 @@ function SimPanel({ character, game }) {
   }
 
   const running = view.phase === 'running'
-  const label = forever || view.phase === 'idle'
+  const label = view.phase === 'idle'
     ? 'Run Sim'
     : running
       ? 'Simulating...'
@@ -260,25 +330,23 @@ function SimPanel({ character, game }) {
         ? 'RE-SIM'
         : 'RETRY'
   const progress = Math.max(0, Math.min(100, Math.round(view.progress || 0)))
-  const dps = view.phase === 'done' && typeof view.result?.dps === 'number'
-    ? Math.round(view.result.dps).toLocaleString('en-US')
-    : '—'
-  const detail = view.phase === 'done' ? simDetailParts(view.result) : []
+  const done = view.phase === 'done'
+  const headline = simHeadline(done ? view.result : null)
+  const detail = done ? simDetailParts(view.result) : []
+  const breakdown = done && Array.isArray(view.result?.breakdown) ? view.result.breakdown : []
 
   return (
     <aside className="sim-panel" aria-label="Sim">
       <button
         type="button"
-        disabled={forever || running}
+        disabled={running}
         aria-busy={running ? true : undefined}
         onClick={onRun}
       >
         {label}
       </button>
       <div className="sim-status" aria-live="polite">
-        {forever ? (
-          <p className="sim-banner">Sim not available for WoW Forever at this time</p>
-        ) : running ? (
+        {running ? (
           <>
             <div
               className="sim-bar"
@@ -296,10 +364,18 @@ function SimPanel({ character, game }) {
           <p className="sim-error">{view.error}</p>
         ) : (
           <>
-            <p className="sim-dps">
-              <span>DPS</span>
-              <strong>{dps}</strong>
-            </p>
+            <div className="sim-metrics">
+              <p className="sim-dps">
+                <span>{headline.primary.label}</span>
+                <strong>{metricText(headline.primary.value)}</strong>
+              </p>
+              {headline.secondary && (
+                <p className="sim-dps is-beside">
+                  <span>{headline.secondary.label}</span>
+                  <strong>{metricText(headline.secondary.value)}</strong>
+                </p>
+              )}
+            </div>
             <p className="sim-detail">
               {detail.length > 0
                 ? detail.map((part, index) => (
@@ -307,6 +383,17 @@ function SimPanel({ character, game }) {
                 ))
                 : '\u00a0'}
             </p>
+            <SimBreakdown rows={breakdown} />
+            {done && view.result?.engine === 'wowsims' && (
+              <a
+                className="sim-credit"
+                href="https://github.com/wowsims/forever"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Powered by wowsims
+              </a>
+            )}
           </>
         )}
       </div>
