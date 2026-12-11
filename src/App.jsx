@@ -25,8 +25,8 @@ function Wordmark() {
     >
       <span className="wordmark-crest" aria-hidden="true">
         <span className="wordmark-num" ref={numRef}>99</span>
-        <span className="wordmark-name">WowSim</span>
       </span>
+      <span className="wordmark-name" aria-hidden="true">WowSim</span>
     </h1>
   )
 }
