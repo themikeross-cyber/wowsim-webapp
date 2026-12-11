@@ -63,7 +63,7 @@ function isDontKnow(answer) {
   return String(answer ?? '').trim().replace(/\.+$/, '') === dontKnow
 }
 
-function AskAnswer({ answer }) {
+function AskAnswer({ answer, question }) {
   const unknown = isDontKnow(answer.answer)
   const source = answer.source
   const document = source?.document || ''
@@ -71,6 +71,7 @@ function AskAnswer({ answer }) {
 
   return (
     <article className="ask-answer">
+      {question && <p className="source-line">You asked: {question}</p>}
       <p>{answer.answer}</p>
       {unknown ? (
         <p className="source-line">The guides don't cover this.</p>
@@ -192,6 +193,9 @@ function App() {
   const [asking, setAsking] = useState(false)
   const [askError, setAskError] = useState('')
   const [answer, setAnswer] = useState(null)
+  const [askedQuestion, setAskedQuestion] = useState('')
+  const askRequestRef = useRef(0)
+  const askInputRef = useRef(null)
   const [healthy, setHealthy] = useState(false)
   const [region, setRegion] = useState('US')
   const [realm, setRealm] = useState('')
@@ -280,14 +284,25 @@ function App() {
     pickerWasOpen.current = pickerOpen
   }, [pickerOpen, game])
 
+  useEffect(() => {
+    askRequestRef.current += 1
+    setAskQuery('')
+    setAskedQuestion('')
+    setAnswer(null)
+    setAskError('')
+    setAsking(false)
+  }, [game])
+
   async function onAsk(event) {
     event.preventDefault()
     const question = askQuery.trim()
     if (!question || asking || !game) return
 
+    const requestId = ++askRequestRef.current
     setAsking(true)
     setAskError('')
     setAnswer(null)
+    setAskedQuestion('')
 
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/ask`, {
@@ -296,6 +311,7 @@ function App() {
         body: JSON.stringify({ question, game }),
       })
       const data = await res.json().catch(() => null)
+      if (askRequestRef.current !== requestId) return
 
       if (res.status === 400) {
         setAskError(data?.error || 'Ask failed, try again')
@@ -311,10 +327,14 @@ function App() {
         answer: data.answer,
         source: data.source ?? null,
       })
+      setAskedQuestion(question)
+      setAskQuery('')
+      askInputRef.current?.focus()
     } catch {
+      if (askRequestRef.current !== requestId) return
       setAskError('Ask failed, try again')
     } finally {
-      setAsking(false)
+      if (askRequestRef.current === requestId) setAsking(false)
     }
   }
 
@@ -404,6 +424,7 @@ function App() {
             <h2 className="guide-title">Ask the Armory</h2>
             <form onSubmit={onAsk}>
               <input
+                ref={askInputRef}
                 type="text"
                 value={askQuery}
                 aria-label="Ask"
@@ -416,7 +437,7 @@ function App() {
             </form>
             {asking && <p>Asking…</p>}
             {askError && <p>{askError}</p>}
-            {answer && <AskAnswer answer={answer} />}
+            {answer && <AskAnswer answer={answer} question={askedQuestion} />}
           </section>
         </div>
       </main>
