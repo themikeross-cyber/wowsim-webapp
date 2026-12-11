@@ -1586,6 +1586,39 @@ main {
   text-transform: uppercase;
 }
 
+.ask-context {
+  margin: 14px 0 0;
+  color: var(--gold-bright);
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.ask-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ask-chips button {
+  color: var(--ink);
+  background: rgba(12, 9, 7, 0.72);
+  border: 1px solid rgba(230, 193, 90, 0.45);
+  font-family: var(--body);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  transition: border-color 180ms ease-out, box-shadow 180ms ease-out, color 180ms ease-out;
+}
+
+.ask-chips button:hover:not(:disabled) {
+  color: var(--gold-bright);
+  border-color: rgba(240, 212, 138, 0.85);
+  box-shadow: 0 0 14px rgba(230, 193, 90, 0.45);
+  transform: none;
+}
+
 .guide form {
   margin: 16px 0 0;
 }

@@ -10,9 +10,30 @@ import {
   authBannerText,
   authFetch,
 } from './Account.jsx'
-import CharacterSheet, { FrameFiligree } from './CharacterSheet.jsx'
+import CharacterSheet, { FrameFiligree, buildCharacterContext, characterKey } from './CharacterSheet.jsx'
 import RealmCombobox from './RealmCombobox.jsx'
 import { foreverSample, midnightSample } from './sampleCharacter.js'
+
+const ASK_CHIPS = [
+  'Critique my gear & stats',
+  'What should I upgrade next?',
+  'Check my enchants & gems',
+]
+
+function askContextText(character, simReport, game) {
+  const spec = typeof character.activeSpec === 'string' ? character.activeSpec.trim() : ''
+  const className = typeof character.class === 'string' ? character.class.trim() : ''
+  const role = [spec, className].filter(Boolean).join(' ')
+  const name = typeof character.name === 'string' && character.name.trim()
+    ? character.name.trim()
+    : 'this character'
+  let text = role ? `Asking about ${name} - ${role}` : `Asking about ${name}`
+  const sim = simReport?.key === characterKey(character, game) ? simReport.result : null
+  if (typeof sim?.dps === 'number' && Number.isFinite(sim.dps)) {
+    text += ` · ${Math.round(sim.dps).toLocaleString('en-US')} DPS`
+  }
+  return text
+}
 
 function playWordmarkSheen(mark) {
   if (!mark || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -274,7 +295,9 @@ function App() {
   const [askError, setAskError] = useState('')
   const [answer, setAnswer] = useState(null)
   const [askedQuestion, setAskedQuestion] = useState('')
+  const [simReport, setSimReport] = useState(null)
   const askRequestRef = useRef(0)
+  const askingRef = useRef(false)
   const askInputRef = useRef(null)
   const searchRequestRef = useRef(0)
   const pendingCharacterRef = useRef(null)
@@ -511,22 +534,34 @@ function App() {
     setUser(null)
   }
 
-  async function onAsk(event) {
-    event.preventDefault()
-    const question = askQuery.trim()
-    if (!question || asking || !game) return
+  function reportSim(key, result) {
+    setSimReport(result ? { key, result } : null)
+  }
+
+  async function askQuestion(rawQuestion) {
+    const question = rawQuestion.trim()
+    if (!question || askingRef.current || !game) return
+    setAskQuery(question)
 
     const requestId = ++askRequestRef.current
+    askingRef.current = true
     setAsking(true)
     setAskError('')
     setAnswer(null)
     setAskedQuestion('')
 
+    const body = { question, game }
+    if (character) {
+      const activeSim = simReport?.key === characterKey(character, game) ? simReport.result : null
+      const characterContext = buildCharacterContext(character, game, activeSim)
+      if (characterContext) body.characterContext = characterContext
+    }
+
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/ask`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question, game }),
+        body: JSON.stringify(body),
       })
       const data = await res.json().catch(() => null)
       if (askRequestRef.current !== requestId) return
@@ -552,8 +587,16 @@ function App() {
       if (askRequestRef.current !== requestId) return
       setAskError('Ask failed, try again')
     } finally {
-      if (askRequestRef.current === requestId) setAsking(false)
+      if (askRequestRef.current === requestId) {
+        askingRef.current = false
+        setAsking(false)
+      }
     }
+  }
+
+  function onAsk(event) {
+    event.preventDefault()
+    void askQuestion(askQuery)
   }
 
   async function onCharacterSearch(event) {
@@ -720,11 +763,29 @@ function App() {
               character={character}
               note={characterNote}
               game={game}
+              onSimResult={reportSim}
             />
           )}
           <section className="guide ornate" aria-label="Ask the Armory">
             <FrameFiligree />
             <h2 className="guide-title">Ask the Armory</h2>
+            {character && (
+              <>
+                <p className="ask-context">{askContextText(character, simReport, game)}</p>
+                <div className="ask-chips" role="group" aria-label="Character questions">
+                  {ASK_CHIPS.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      disabled={asking || !game}
+                      onClick={() => askQuestion(prompt)}
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             <form onSubmit={onAsk}>
               <input
                 ref={askInputRef}

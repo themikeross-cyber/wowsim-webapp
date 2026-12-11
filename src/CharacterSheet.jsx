@@ -196,17 +196,182 @@ function simStatusText(view) {
   return `Sim in progress: ${stage} ${percent}%`
 }
 
-function SimPanel({ character, game }) {
+export function characterKey(character, game) {
+  if (!character) return ''
+  return `${game}|${character.region ?? ''}|${character.realm ?? ''}|${character.name ?? ''}`
+}
+
+function cleanText(value) {
+  if (typeof value !== 'string') return ''
+  return value
+    .replace(/\|A:[^|]*\|a/g, '')
+    .replace(/\|cn[^:]*:/g, '')
+    .replace(/\|c[0-9a-fA-F]{6,8}/g, '')
+    .replace(/\|r/g, '')
+    .replace(/[^\S\n]+/g, ' ')
+    .trim()
+}
+
+function integerOrNull(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  return Math.round(value)
+}
+
+function listOrNone(value) {
+  if (Array.isArray(value)) {
+    const parts = []
+    for (const entry of value) {
+      if (parts.length >= 4) break
+      const text = cleanText(entry)
+        || cleanText(entry?.display_string)
+        || cleanText(entry?.name)
+        || cleanText(entry?.gem)
+      if (text) parts.push(text)
+    }
+    return parts.length > 0 ? parts : 'none'
+  }
+  if (typeof value !== 'string') return 'none'
+  const lines = value.split(/\n+/).map((line) => cleanText(line)).filter(Boolean)
+  return lines.length > 0 ? lines.slice(0, 4) : 'none'
+}
+
+function itemEnchants(item) {
+  if (item?.enchants != null) return listOrNone(item.enchants)
+  if (item?.tooltip?.enchant != null) return listOrNone(item.tooltip.enchant)
+  if (item?.enchantments != null) return listOrNone(item.enchantments)
+  if (item?.enchant != null) return listOrNone(item.enchant)
+  return 'none'
+}
+
+function itemGems(item) {
+  if (item?.gems != null) return listOrNone(item.gems)
+  if (Array.isArray(item?.tooltip?.sockets)) {
+    return listOrNone(item.tooltip.sockets.map((socket) => socket?.gem || ''))
+  }
+  if (item?.sockets != null) return listOrNone(item.sockets)
+  return 'none'
+}
+
+const equippedSlots = [...leftSlots, ...rightSlots, ...weaponSlots].map(([key]) => key)
+
+function displayedStatMap(stats) {
+  if (!stats || typeof stats !== 'object' || Array.isArray(stats)) return null
+  const map = {}
+  function add(label, value) {
+    if (Object.keys(map).length >= 16) return
+    const key = cleanText(label)
+    if (!key || Object.hasOwn(map, key) || value == null || value === '') return
+    map[key] = value
+  }
+  if (stats.primary && typeof stats.primary === 'object') {
+    const amount = stats.primary.value
+    if (typeof amount === 'number' && Number.isFinite(amount)) {
+      add(stats.primary.name, amount.toLocaleString('en-US'))
+    }
+  }
+  for (const field of STAT_FIELDS) {
+    if (field.key === 'primary' || stats[field.key] == null) continue
+    const raw = stats[field.key]
+    if (typeof raw === 'number' && Number.isFinite(raw)) {
+      add(field.label, field.percent ? `${raw}%` : raw.toLocaleString('en-US'))
+    } else if (typeof raw === 'string') {
+      add(field.label, raw)
+    }
+  }
+  return Object.keys(map).length > 0 ? map : null
+}
+
+function simContext(result) {
+  if (!result || typeof result !== 'object') return null
+  const sim = {}
+  if (typeof result.dps === 'number' && Number.isFinite(result.dps) && result.dps >= 0) {
+    sim.dps = result.dps
+  }
+  const fightStyle = cleanText(result.fightStyle)
+  if (fightStyle) sim.fightStyle = fightStyle
+  const duration = typeof result.duration === 'number' || typeof result.duration === 'string'
+    ? result.duration
+    : result.fightLength
+  if (typeof duration === 'number' && Number.isFinite(duration) && duration >= 1) {
+    sim.duration = duration
+  } else if (typeof duration === 'string' && duration.trim()) {
+    sim.duration = duration.trim()
+  }
+  if (typeof result.targets === 'number' && Number.isInteger(result.targets) && result.targets >= 1) {
+    sim.targets = result.targets
+  }
+  return Object.keys(sim).length > 0 ? sim : null
+}
+
+export function buildCharacterContext(character, game, simResult) {
+  if (!character || typeof character !== 'object') return null
+  const context = {}
+  const name = cleanText(character.name)
+  const realm = cleanText(character.realm)
+  const region = cleanText(character.region).toLowerCase()
+  const world = character.game === 'midnight' || character.game === 'forever' ? character.game : game
+  const className = cleanText(character.class)
+  const specName = cleanText(character.activeSpec)
+  const race = cleanText(character.race)
+  const level = integerOrNull(character.level)
+  const itemLevel = integerOrNull(character.averageItemLevel)
+  if (name) context.name = name
+  if (realm) context.realm = realm
+  if (region === 'us' || region === 'eu') context.region = region
+  if (world === 'midnight' || world === 'forever') context.game = world
+  if (level != null && level >= 1) context.level = level
+  if (className) context.className = className
+  if (specName) context.specName = specName
+  if (race) context.race = race
+  if (itemLevel != null && itemLevel >= 1) context.itemLevel = itemLevel
+
+  const stats = displayedStatMap(character.stats)
+  if (stats) context.stats = stats
+
+  const items = character.items
+  if (items && typeof items === 'object' && !Array.isArray(items)) {
+    const equipped = []
+    const keys = [...equippedSlots, ...Object.keys(items).filter((key) => !equippedSlots.includes(key))]
+    for (const slot of keys) {
+      if (equipped.length >= 20) break
+      const item = items[slot]
+      if (!item || typeof item !== 'object') continue
+      const itemName = cleanText(item.name)
+      if (!itemName) continue
+      const row = {
+        slot,
+        name: itemName,
+        enchants: itemEnchants(item),
+        gems: itemGems(item),
+      }
+      const pieceLevel = integerOrNull(item.itemLevel)
+      const quality = cleanText(item.quality)
+      if (pieceLevel != null && pieceLevel >= 1) row.itemLevel = pieceLevel
+      if (quality) row.quality = quality
+      equipped.push(row)
+    }
+    if (equipped.length > 0) context.equipped = equipped
+  }
+
+  const sim = simContext(simResult)
+  if (sim) context.sim = sim
+  return Object.keys(context).length > 0 ? context : null
+}
+
+function SimPanel({ character, game, onSimResult }) {
   const [view, setView] = useState(emptySim)
   const [jobId, setJobId] = useState(null)
   const runRef = useRef(0)
   const startedRef = useRef(0)
   const abortRef = useRef(null)
-  const identity = `${game}|${character.region ?? ''}|${character.realm ?? ''}|${character.name ?? ''}`
+  const onSimResultRef = useRef(onSimResult)
+  const identity = characterKey(character, game)
+  onSimResultRef.current = onSimResult
 
   useEffect(() => {
     setView(emptySim)
     setJobId(null)
+    onSimResultRef.current?.(identity, null)
     return () => {
       runRef.current += 1
       abortRef.current?.abort()
@@ -241,8 +406,10 @@ function SimPanel({ character, game }) {
           return
         }
         if (data?.status === 'done') {
-          setView({ ...emptySim, phase: 'done', status: 'done', progress: 100, result: data.result ?? null })
+          const result = data.result ?? null
+          setView({ ...emptySim, phase: 'done', status: 'done', progress: 100, result })
           setJobId(null)
+          onSimResultRef.current?.(identity, result)
           return
         }
         if (data?.status === 'error') {
@@ -281,6 +448,7 @@ function SimPanel({ character, game }) {
     if (view.phase === 'running') return
     if (game !== 'midnight' && game !== 'forever') return
     const token = ++runRef.current
+    onSimResultRef.current?.(identity, null)
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
@@ -454,7 +622,7 @@ function RuneCircle() {
   )
 }
 
-function CharacterSheet({ character, note, game }) {
+function CharacterSheet({ character, note, game, onSimResult }) {
   if (!character) {
     return (
       <section className="sheet ornate" aria-label="Character sheet">
@@ -495,7 +663,7 @@ function CharacterSheet({ character, note, game }) {
               </span>
             </p>
           )}
-          <SimPanel character={character} game={game} />
+          <SimPanel character={character} game={game} onSimResult={onSimResult} />
         </div>
       </div>
 
