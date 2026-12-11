@@ -8,7 +8,7 @@ API: https://github.com/themikeross-cyber/wowsim-server
 
 ## Features
 
-- Midnight and Forever. The opening picker and the header switch both set the world. Midnight loads Digikaz on Thunderhorn. Forever loads Xaryu and hides the realm field. The header Search button does not look up a typed name yet.
+- Midnight and Forever. The opening picker and the header switch both set the world. Midnight loads Digikaz on Thunderhorn. Forever loads Xaryu and hides the realm field. Search looks up a typed name in the current world. Midnight includes the selected realm slug. Forever sends the region and name only.
 - Realm combobox. On Midnight, the realm field loads the realm list for US or EU. It shows realm names in a dropdown, filters as you type, and keeps the realm slug. Clicking or the keyboard can select a realm. Thunderhorn is preselected. If the list fails to load, typed text is turned into a slug so the field still has a value.
 - Character sheet. The stage shows the character render returned by the API, which comes from Blizzard. The sheet also shows level, race, class, active spec, item level, stats, and specs.
 - Gear. Equipped items sit beside the render, with item icons and quality-colored names and borders. Weapons sit below the stage.

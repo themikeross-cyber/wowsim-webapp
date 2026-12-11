@@ -224,6 +224,9 @@ function App() {
   const [askedQuestion, setAskedQuestion] = useState('')
   const askRequestRef = useRef(0)
   const askInputRef = useRef(null)
+  const searchRequestRef = useRef(0)
+  const [searching, setSearching] = useState(false)
+  const [searchError, setSearchError] = useState('')
   const [healthy, setHealthy] = useState(false)
   const [region, setRegion] = useState('US')
   const [realm, setRealm] = useState('')
@@ -237,6 +240,7 @@ function App() {
     }
 
     const requested = game
+    const requestId = ++searchRequestRef.current
     const controller = new AbortController()
     let ignore = false
 
@@ -247,10 +251,10 @@ function App() {
       signal: controller.signal,
     })
       .then(async (res) => {
-        if (ignore) return
+        if (ignore || searchRequestRef.current !== requestId) return
         if (res.status === 200) {
           const data = await res.json()
-          if (ignore) return
+          if (ignore || searchRequestRef.current !== requestId) return
           setCharacter(data)
           setCharacterNote('')
           return
@@ -261,7 +265,7 @@ function App() {
         )
       })
       .catch((error) => {
-        if (ignore || error?.name === 'AbortError') return
+        if (ignore || error?.name === 'AbortError' || searchRequestRef.current !== requestId) return
         setCharacter(samples[requested])
         setCharacterNote(loadFailed)
       })
@@ -319,6 +323,9 @@ function App() {
     setAnswer(null)
     setAskError('')
     setAsking(false)
+    setCharacterName('')
+    setSearchError('')
+    setSearching(false)
   }, [game])
 
   async function onAsk(event) {
@@ -366,8 +373,61 @@ function App() {
     }
   }
 
-  function onCharacterSearch(event) {
+  async function onCharacterSearch(event) {
     event.preventDefault()
+    if (!game || searching) return
+
+    const name = characterName.trim()
+    if (!name) {
+      setSearchError('Enter a character name')
+      return
+    }
+    if (game === 'midnight' && !realm.trim()) {
+      setSearchError('Select a realm')
+      return
+    }
+
+    const requestId = ++searchRequestRef.current
+    const params = new URLSearchParams({
+      game,
+      region: region.toLowerCase(),
+      name,
+    })
+    if (game === 'midnight') params.set('realm', realm)
+
+    setSearching(true)
+    setSearchError('')
+
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/character?${params}`)
+      const data = await res.json().catch(() => null)
+      if (searchRequestRef.current !== requestId) return
+
+      if (res.status === 200) {
+        setCharacter(data)
+        setCharacterNote('')
+        setSearchError('')
+        return
+      }
+      if (res.status === 404) {
+        setSearchError('Character not found')
+        return
+      }
+      if (res.status === 400) {
+        setSearchError(data?.error || "Couldn't load the live character")
+        return
+      }
+      if (res.status === 501) {
+        setSearchError('Forever armory is not available right now')
+        return
+      }
+      setSearchError("Couldn't load the live character")
+    } catch {
+      if (searchRequestRef.current !== requestId) return
+      setSearchError("Couldn't load the live character")
+    } finally {
+      if (searchRequestRef.current === requestId) setSearching(false)
+    }
   }
 
   return (
@@ -407,7 +467,10 @@ function App() {
             value={characterName}
             onChange={(event) => setCharacterName(event.target.value)}
           />
-          <button type="submit">Search</button>
+          <button type="submit" disabled={searching || !game}>
+            {searching ? 'Searching…' : 'Search'}
+          </button>
+          {searchError && <p className="search-note">{searchError}</p>}
         </form>
         <div className="header-tools">
           <div className="toggle game-switch" role="group" aria-label="Game">
