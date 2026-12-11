@@ -313,6 +313,226 @@ header {
   box-shadow: 0 0 8px var(--quality-green);
 }
 
+.account-menu {
+  position: relative;
+}
+
+.account-button {
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-pop {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 12rem;
+  padding: 8px;
+  background: rgba(12, 9, 7, 0.96);
+  border: 1px solid rgba(230, 193, 90, 0.5);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.account-pop button {
+  width: 100%;
+  padding: 8px 10px;
+  color: var(--ink);
+  font-family: var(--body);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-align: left;
+  text-transform: none;
+  background: transparent;
+  border-color: rgba(230, 193, 90, 0.28);
+  box-shadow: none;
+}
+
+.account-pop button:hover:not(:disabled) {
+  color: var(--gold-bright);
+  background: rgba(230, 193, 90, 0.12);
+  box-shadow: none;
+  transform: none;
+}
+
+.auth-banner {
+  position: fixed;
+  z-index: 55;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(22rem, calc(100% - 24px));
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--ink);
+  background: rgba(12, 9, 7, 0.94);
+  border: 1px solid rgba(230, 193, 90, 0.55);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+}
+
+.auth-layer {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(4, 3, 2, 0.62);
+}
+
+.auth-panel {
+  width: min(26rem, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 22px 20px 18px;
+  color: var(--ink);
+  background: rgba(12, 9, 7, 0.96);
+  border: 1px solid rgba(230, 193, 90, 0.55);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.auth-panel:focus {
+  outline: none;
+}
+
+.auth-panel h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.25rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+}
+
+.auth-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.auth-panel .game-switch {
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.auth-panel .game-switch button {
+  width: 100%;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+.auth-battlenet,
+.auth-form button[type='submit'] {
+  width: 100%;
+}
+
+.auth-divider {
+  margin: 14px 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.auth-message {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.auth-message.is-error {
+  color: #c9847c;
+}
+
+.auth-text-button {
+  margin-top: 8px;
+  padding: 6px 10px;
+  color: var(--gold-bright);
+  font-family: var(--body);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.auth-text-button:hover:not(:disabled) {
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+.character-list {
+  max-height: 18rem;
+  margin: 10px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.character-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  color: var(--ink);
+  font-family: var(--body);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  background: transparent;
+  border-color: rgba(230, 193, 90, 0.22);
+  box-shadow: none;
+}
+
+.character-row strong {
+  font-family: var(--display);
+  letter-spacing: 0.04em;
+}
+
+.character-row span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.character-row:hover:not(:disabled) {
+  color: var(--ink);
+  background: rgba(230, 193, 90, 0.12);
+  box-shadow: none;
+  transform: none;
+}
+
 .game-switch {
   position: relative;
   display: grid;
@@ -1509,6 +1729,11 @@ button.world-card.is-midnight:focus-visible {
 
   .header-tools {
     justify-content: space-between;
+  }
+
+  .account-button {
+    max-width: 7.5rem;
+    padding-inline: 10px;
   }
 
   .wordmark {

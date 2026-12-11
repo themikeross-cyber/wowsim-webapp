@@ -49,9 +49,16 @@ export default function RealmCombobox({ game, region, value, onChange }) {
   textRef.current = text
 
   useEffect(() => {
-    if (editingRef.current || typedDuringLoadRef.current || failed || realms.length > 0) return
-    setText(realmLabel(value))
-  }, [value, failed, realms.length])
+    if (editingRef.current || typedDuringLoadRef.current) return
+    if (failed || realms.length === 0) {
+      setText(realmLabel(value))
+      return
+    }
+    const match = realms.find((realm) => realm.slug === value)
+    if (!match) return
+    setText(match.name)
+    setFiltering(false)
+  }, [value, failed, realms])
 
   useEffect(() => {
     if (game !== 'midnight') return undefined

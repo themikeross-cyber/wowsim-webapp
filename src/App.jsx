@@ -1,4 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import {
+  AccountControls,
+  AuthBanner,
+  CharacterPicker,
+  SignInModal,
+  authBannerText,
+  authFetch,
+} from './Account.jsx'
 import CharacterSheet, { FrameFiligree } from './CharacterSheet.jsx'
 import RealmCombobox from './RealmCombobox.jsx'
 import { foreverSample, midnightSample } from './sampleCharacter.js'
@@ -82,6 +90,13 @@ const foreverUnavailable =
   "Live Forever characters aren't available from Blizzard yet, showing a sample"
 const loadFailed = "Couldn't load the live character, showing a sample"
 
+function liveCharacterMessage(status, data) {
+  if (status === 404) return 'Character not found'
+  if (status === 400) return data?.error || "Couldn't load the live character"
+  if (status === 501) return 'Forever armory is not available right now'
+  return "Couldn't load the live character"
+}
+
 function defaultCharacterQuery(game) {
   if (game === 'forever') return 'game=forever&region=us&name=xaryu-forever'
   return 'game=midnight&region=us&realm=thunderhorn&name=digikaz'
@@ -115,12 +130,13 @@ function AskAnswer({ answer, question }) {
   )
 }
 
-function WorldPicker({ closing, onChoose, onClosed }) {
+function WorldPicker({ closing, onChoose, onClosed, suspended = false }) {
   const dialogRef = useRef(null)
 
   useEffect(() => {
+    if (suspended) return undefined
     const dialog = dialogRef.current
-    if (!dialog) return
+    if (!dialog) return undefined
 
     const buttons = () => [...dialog.querySelectorAll('button')]
     buttons()[0]?.focus()
@@ -159,7 +175,7 @@ function WorldPicker({ closing, onChoose, onClosed }) {
       document.removeEventListener('keydown', onKeyDown, true)
       document.removeEventListener('focusin', onFocusIn)
     }
-  }, [])
+  }, [suspended])
 
   function onAnimationEnd(event) {
     if (event.target !== event.currentTarget || event.pseudoElement) return
@@ -171,8 +187,9 @@ function WorldPicker({ closing, onChoose, onClosed }) {
       ref={dialogRef}
       className={closing ? 'world-picker is-closing' : 'world-picker'}
       role="dialog"
-      aria-modal="true"
+      aria-modal={suspended ? undefined : 'true'}
       aria-labelledby="choose-world-title"
+      inert={suspended ? true : undefined}
       onAnimationEnd={onAnimationEnd}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) event.preventDefault()
@@ -225,8 +242,14 @@ function App() {
   const askRequestRef = useRef(0)
   const askInputRef = useRef(null)
   const searchRequestRef = useRef(0)
+  const pendingCharacterRef = useRef(null)
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState('')
+  const [user, setUser] = useState(null)
+  const [authBanner, setAuthBanner] = useState('')
+  const [signInOpen, setSignInOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
+  const [charactersOpen, setCharactersOpen] = useState(false)
   const [healthy, setHealthy] = useState(false)
   const [region, setRegion] = useState('US')
   const [realm, setRealm] = useState('')
@@ -240,14 +263,24 @@ function App() {
     }
 
     const requested = game
+    const pending = pendingCharacterRef.current
+    const selected = pending && pending.game === requested ? pending : null
     const requestId = ++searchRequestRef.current
     const controller = new AbortController()
     let ignore = false
+    const query = selected
+      ? new URLSearchParams({
+          game: requested,
+          region: selected.region,
+          realm: selected.realm,
+          name: selected.name,
+        }).toString()
+      : defaultCharacterQuery(requested)
 
     setCharacter(null)
     setCharacterNote('Loading character...')
 
-    fetch(`${import.meta.env.VITE_API_URL}/api/character?${defaultCharacterQuery(requested)}`, {
+    fetch(`${import.meta.env.VITE_API_URL}/api/character?${query}`, {
       signal: controller.signal,
     })
       .then(async (res) => {
@@ -257,6 +290,16 @@ function App() {
           if (ignore || searchRequestRef.current !== requestId) return
           setCharacter(data)
           setCharacterNote('')
+          if (selected) setSearchError('')
+          return
+        }
+        if (selected) {
+          const data = await res.json().catch(() => null)
+          if (ignore || searchRequestRef.current !== requestId) return
+          const message = liveCharacterMessage(res.status, data)
+          setSearchError(message)
+          setCharacter(null)
+          setCharacterNote(message)
           return
         }
         setCharacter(samples[requested])
@@ -266,6 +309,12 @@ function App() {
       })
       .catch((error) => {
         if (ignore || error?.name === 'AbortError' || searchRequestRef.current !== requestId) return
+        if (selected) {
+          setSearchError("Couldn't load the live character")
+          setCharacter(null)
+          setCharacterNote("Couldn't load the live character")
+          return
+        }
         setCharacter(samples[requested])
         setCharacterNote(loadFailed)
       })
@@ -323,10 +372,112 @@ function App() {
     setAnswer(null)
     setAskError('')
     setAsking(false)
-    setCharacterName('')
+    const pending = pendingCharacterRef.current
+    if (pending && pending.game === game) {
+      setCharacterName(pending.name)
+      setRegion(pending.region === 'eu' ? 'EU' : 'US')
+      setRealm(pending.realm)
+    } else {
+      setCharacterName('')
+      pendingCharacterRef.current = null
+    }
     setSearchError('')
     setSearching(false)
   }, [game])
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const banner = authBannerText(params)
+    const openCharacters = params.get('signedIn') === 'battlenet'
+    if (banner) {
+      setAuthBanner(banner)
+      params.delete('verified')
+      params.delete('signedIn')
+      params.delete('authError')
+      const next = params.toString()
+      const url = `${window.location.pathname}${next ? `?${next}` : ''}${window.location.hash}`
+      window.history.replaceState(null, '', url)
+    }
+    authFetch('/api/auth/me')
+      .then(async (res) => {
+        if (!res.ok) return
+        const data = await res.json().catch(() => null)
+        if (!data?.user) return
+        setUser(data.user)
+        if (openCharacters && data.user.hasBattlenet) setCharactersOpen(true)
+      })
+      .catch(() => {})
+  }, [])
+
+  function closePicker() {
+    if (!pickerOpen) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setPickerOpen(false)
+      return
+    }
+    setPickerClosing(true)
+  }
+
+  async function loadLiveCharacter({ region: nextRegion, realm: nextRealm, name }) {
+    const requestId = ++searchRequestRef.current
+    const params = new URLSearchParams({
+      game: 'midnight',
+      region: nextRegion,
+      realm: nextRealm,
+      name,
+    })
+    setSearching(true)
+    setSearchError('')
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/character?${params}`)
+      const data = await res.json().catch(() => null)
+      if (searchRequestRef.current !== requestId) return
+      if (res.status === 200) {
+        setCharacter(data)
+        setCharacterNote('')
+        setSearchError('')
+        return
+      }
+      setSearchError(liveCharacterMessage(res.status, data))
+    } catch {
+      if (searchRequestRef.current !== requestId) return
+      setSearchError("Couldn't load the live character")
+    } finally {
+      if (searchRequestRef.current === requestId) setSearching(false)
+    }
+  }
+
+  function selectOwnedCharacter(entry) {
+    const regionCode = String(entry?.region || '').toLowerCase() === 'eu' ? 'eu' : 'us'
+    const realmSlug = typeof entry?.realmSlug === 'string' ? entry.realmSlug.trim() : ''
+    const name = typeof entry?.name === 'string' ? entry.name.trim() : ''
+    if (!name || !realmSlug) return
+    setCharactersOpen(false)
+    setAccountOpen(false)
+    setRegion(regionCode === 'eu' ? 'EU' : 'US')
+    setRealm(realmSlug)
+    setCharacterName(name)
+    setSearchError('')
+    closePicker()
+    if (game !== 'midnight') {
+      pendingCharacterRef.current = { game: 'midnight', region: regionCode, realm: realmSlug, name }
+      setGame('midnight')
+      return
+    }
+    void loadLiveCharacter({ region: regionCode, realm: realmSlug, name })
+  }
+
+  async function onSignOut() {
+    setAccountOpen(false)
+    setCharactersOpen(false)
+    setAuthBanner('')
+    try {
+      await authFetch('/api/auth/logout', { method: 'POST' })
+    } catch {
+      // The local session still clears if the network call fails.
+    }
+    setUser(null)
+  }
 
   async function onAsk(event) {
     event.preventDefault()
@@ -437,8 +588,10 @@ function App() {
           closing={pickerClosing}
           onChoose={chooseGame}
           onClosed={onPickerClosed}
+          suspended={signInOpen || charactersOpen}
         />
       )}
+      <AuthBanner message={authBanner} onDismiss={() => setAuthBanner('')} />
       <Backdrop />
       <div className="app-frame" inert={pickerOpen ? true : undefined}>
       <header>
@@ -473,6 +626,22 @@ function App() {
           {searchError && <p className="search-note">{searchError}</p>}
         </form>
         <div className="header-tools">
+          <AccountControls
+            user={user}
+            region={region}
+            menuOpen={accountOpen}
+            onToggleMenu={() => setAccountOpen((open) => !open)}
+            onCloseMenu={() => setAccountOpen(false)}
+            onSignIn={() => {
+              setAccountOpen(false)
+              setSignInOpen(true)
+            }}
+            onSignOut={onSignOut}
+            onCharacters={() => {
+              setAccountOpen(false)
+              setCharactersOpen(true)
+            }}
+          />
           <div className="toggle game-switch" role="group" aria-label="Game">
             <button
               ref={foreverSwitchRef}
@@ -534,6 +703,22 @@ function App() {
         </div>
       </main>
       </div>
+      <SignInModal
+        open={signInOpen}
+        region={region}
+        onClose={() => setSignInOpen(false)}
+        onSignedIn={(next) => {
+          setUser(next)
+          setSignInOpen(false)
+          setAuthBanner('Signed in.')
+        }}
+      />
+      <CharacterPicker
+        open={charactersOpen}
+        region={region}
+        onClose={() => setCharactersOpen(false)}
+        onSelect={selectOwnedCharacter}
+      />
     </>
   )
 }
