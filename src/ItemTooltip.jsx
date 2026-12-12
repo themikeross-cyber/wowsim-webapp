@@ -169,6 +169,7 @@ function TooltipBody({ item, slot }) {
       )}
       {dps != null && <p>({Number.isInteger(dps) ? dps : Math.round(dps * 10) / 10} damage per second)</p>}
       {armor != null && <p>{armor.toLocaleString('en-US')} Armor</p>}
+      {tip?.scaleNote && <p className="tip-dim">{cleanMarkup(tip.scaleNote)}</p>}
       {stats.map((stat, index) => {
         const text = statText(stat)
         if (!text) return null

@@ -113,20 +113,34 @@ function swapTooltipSpells(spells) {
   })
 }
 
+function swapStatNames(stats) {
+  return swapTooltipStats(stats)
+    .map((stat) => ({ name: stat.name }))
+    .filter((stat) => stat.name)
+}
+
 function swapTooltipItem(swap) {
-  const stats = swapTooltipStats(swap?.stats)
+  const unscaled = swap?.statsScaled === false
+  const stats = unscaled ? swapStatNames(swap?.stats) : swapTooltipStats(swap?.stats)
   const spells = swapTooltipSpells(swap?.spells)
   const tooltip = {}
   if (swap?.quality) tooltip.quality = swap.quality
   if (swap?.itemLevel != null) tooltip.itemLevel = swap.itemLevel
   if (typeof swap?.requiredLevel === 'number') tooltip.requiredLevel = swap.requiredLevel
   if (stats.length > 0) tooltip.stats = stats
-  if (typeof swap?.armor === 'number' && Number.isFinite(swap.armor) && swap.armor > 0) {
+  if (!unscaled && typeof swap?.armor === 'number' && Number.isFinite(swap.armor) && swap.armor > 0) {
     tooltip.armor = swap.armor
   }
   const subclass = typeof swap?.itemSubclass === 'string' ? swap.itemSubclass.trim() : ''
   if (subclass) tooltip.itemSubclass = subclass
   if (spells.length > 0) tooltip.spells = spells
+  if (unscaled) {
+    tooltip.scaleNote = swap?.previewStatus === 'loading'
+      ? 'Scaled stats loading...'
+      : swap?.itemLevel != null
+        ? `Stats scale to iLvl ${swap.itemLevel} in sim`
+        : 'Stats scale in sim'
+  }
   return {
     name: swap?.name || '',
     quality: swap?.quality || '',
@@ -918,20 +932,125 @@ function CharacterSheet({ character, note, game, onSimResult }) {
   const [pickerSlot, setPickerSlot] = useState(null)
   const [pickerOwner, setPickerOwner] = useState('')
   const sheetKey = characterKey(character, game)
+  const sheetKeyRef = useRef(sheetKey)
+  const previewAbortRef = useRef(new Map())
+  sheetKeyRef.current = sheetKey
   const activeSwaps = swapOwner === sheetKey ? swapsBySlot : {}
   const openSlot = pickerOwner === sheetKey ? pickerSlot : null
 
+  useEffect(() => {
+    const controllers = previewAbortRef.current
+    return () => {
+      for (const controller of controllers.values()) controller.abort()
+      controllers.clear()
+    }
+  }, [sheetKey])
+
+  useEffect(() => {
+    if (game !== 'midnight' || swapOwner !== sheetKey) return undefined
+    for (const swap of Object.values(swapsBySlot)) {
+      if (swap?.statsScaled === false && swap?.previewStatus === 'loading' && !previewAbortRef.current.has(swap.slot)) {
+        loadScaledPreview(swap, sheetKey)
+      }
+    }
+    return undefined
+  }, [game, sheetKey, swapOwner, swapsBySlot])
+
+  function stopPreview(slot) {
+    const controller = previewAbortRef.current.get(slot)
+    controller?.abort()
+    previewAbortRef.current.delete(slot)
+  }
+
+  function applyPreview(ownerKey, slot, itemId, itemLevel, update) {
+    if (sheetKeyRef.current !== ownerKey) return
+    setSwapsBySlot((current) => {
+      const existing = current[slot]
+      if (!existing || existing.itemId !== itemId || existing.itemLevel !== itemLevel) return current
+      return { ...current, [slot]: update(existing) }
+    })
+  }
+
+  function loadScaledPreview(next, ownerKey) {
+    const { slot, itemId, itemLevel } = next
+    if (!Number.isInteger(itemId) || itemId <= 0 || !Number.isInteger(itemLevel)) {
+      applyPreview(ownerKey, slot, itemId, itemLevel, (existing) => ({
+        ...existing,
+        armor: null,
+        stats: swapStatNames(existing.stats),
+        statsScaled: false,
+        previewStatus: 'fallback',
+      }))
+      return
+    }
+    stopPreview(slot)
+    const controller = new AbortController()
+    previewAbortRef.current.set(slot, controller)
+    const className = typeof character?.class === 'string' ? character.class.trim() : ''
+    const specName = typeof character?.spec === 'string' && character.spec.trim()
+      ? character.spec.trim()
+      : typeof character?.activeSpec === 'string' ? character.activeSpec.trim() : ''
+    let url = `${import.meta.env.VITE_API_URL}/api/items/preview?game=midnight&itemId=${itemId}&itemLevel=${itemLevel}&slot=${encodeURIComponent(slot)}`
+    if (className && specName) {
+      url += `&class=${encodeURIComponent(className)}&spec=${encodeURIComponent(specName)}`
+    }
+    fetch(url, { credentials: 'include', signal: controller.signal })
+      .then(async (res) => {
+        const data = await res.json().catch(() => null)
+        if (controller.signal.aborted || sheetKeyRef.current !== ownerKey) return
+        if (!res.ok || data?.statsScaled !== true) {
+          applyPreview(ownerKey, slot, itemId, itemLevel, (existing) => ({
+            ...existing,
+            armor: null,
+            stats: swapStatNames(data?.stats?.length ? data.stats : existing.stats),
+            statsScaled: false,
+            previewStatus: 'fallback',
+          }))
+          return
+        }
+        applyPreview(ownerKey, slot, itemId, itemLevel, (existing) => ({
+          ...existing,
+          stats: Array.isArray(data.stats) ? data.stats : [],
+          armor: typeof data.armor === 'number' && Number.isFinite(data.armor) ? data.armor : null,
+          statsScaled: true,
+          previewStatus: 'ready',
+        }))
+      })
+      .catch((error) => {
+        if (error?.name === 'AbortError' || controller.signal.aborted) return
+        applyPreview(ownerKey, slot, itemId, itemLevel, (existing) => ({
+          ...existing,
+          armor: null,
+          stats: swapStatNames(existing.stats),
+          statsScaled: false,
+          previewStatus: 'fallback',
+        }))
+      })
+  }
+
   function chooseSwap(next) {
     if (!next?.slot) return
+    stopPreview(next.slot)
+    const needsPreview = game === 'midnight' && next.statsScaled !== true
+    const stored = needsPreview
+      ? {
+        ...next,
+        armor: null,
+        stats: swapStatNames(next.stats),
+        statsScaled: false,
+        previewStatus: 'loading',
+      }
+      : next
     setSwapsBySlot((current) => {
       const base = swapOwner === sheetKey ? current : {}
-      return { ...base, [next.slot]: next }
+      return { ...base, [next.slot]: stored }
     })
     setSwapOwner(sheetKey)
     setPickerSlot(null)
   }
 
   function clearSlot(slot) {
+    stopPreview(slot)
     setSwapsBySlot((current) => {
       if (swapOwner !== sheetKey || !Object.hasOwn(current, slot)) return current
       const next = { ...current }
@@ -941,6 +1060,8 @@ function CharacterSheet({ character, note, game, onSimResult }) {
   }
 
   function clearAllSwaps() {
+    for (const controller of previewAbortRef.current.values()) controller.abort()
+    previewAbortRef.current.clear()
     setSwapsBySlot({})
   }
 

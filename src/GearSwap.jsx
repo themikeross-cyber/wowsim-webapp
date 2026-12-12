@@ -58,7 +58,7 @@ function CandidateRow({ candidate, game, level, onLevel, onUse }) {
   const quality = qualityName(candidate.quality)
   const qualityAttr = quality ? { 'data-quality': quality } : {}
   const source = sourceLabel(candidate.source)
-  const pills = game === 'forever' ? statPills(candidate.stats) : []
+  const pills = game === 'forever' || candidate.statsScaled === true ? statPills(candidate.stats) : []
   const options = Array.isArray(candidate.levelOptions) ? candidate.levelOptions : []
 
   return (
@@ -249,6 +249,8 @@ export default function GearSwap({ open, slot, slotLabel, character, game, onClo
     const armor = typeof candidate.armor === 'number' && Number.isFinite(candidate.armor) ? candidate.armor : null
     const spells = Array.isArray(candidate.spells) ? candidate.spells : []
     const itemSubclass = typeof candidate.itemSubclass === 'string' ? candidate.itemSubclass : ''
+    const baseItemLevel = Number.isInteger(candidate.baseItemLevel) ? candidate.baseItemLevel : null
+    const statsScaled = game !== 'midnight' || candidate.statsScaled === true
     onSelect({
       slot,
       itemId,
@@ -262,6 +264,8 @@ export default function GearSwap({ open, slot, slotLabel, character, game, onClo
       armor,
       spells,
       itemSubclass,
+      baseItemLevel,
+      statsScaled,
     })
   }
 
