@@ -104,6 +104,12 @@ function socketColor(type) {
   return '#d5d0c8'
 }
 
+function focusedInside(node) {
+  if (!node) return false
+  if (node.matches(':focus-visible')) return true
+  return Boolean(node.querySelector(':focus-visible'))
+}
+
 function placeOnScreen(left, top, width, height) {
   const pad = 8
   let x = left
@@ -242,7 +248,7 @@ function TooltipBody({ item, slot }) {
   )
 }
 
-export default function ItemTooltip({ item, slot, children }) {
+export default function ItemTooltip({ item, slot, children, tabIndex = 0 }) {
   const id = useId()
   const tooltipId = `${id}-tooltip`
   const anchorRef = useRef(null)
@@ -304,8 +310,11 @@ export default function ItemTooltip({ item, slot, children }) {
       top = rect.bottom + 8
       if (top + height > window.innerHeight - 8) top = rect.top - height - 8
     }
-    setPos(placeOnScreen(left, top, width, height))
-  }, [open, tick])
+    const next = placeOnScreen(left, top, width, height)
+    setPos((current) => (
+      current && current.left === next.left && current.top === next.top ? current : next
+    ))
+  }, [open, tick, item])
 
   function openAt(reason, point) {
     reasonRef.current = reason
@@ -328,7 +337,7 @@ export default function ItemTooltip({ item, slot, children }) {
 
   function onPointerLeave() {
     if (reasonRef.current !== 'hover') return
-    if (anchorRef.current?.matches(':focus-visible')) {
+    if (focusedInside(anchorRef.current)) {
       openAt('focus', { kind: 'anchor' })
       return
     }
@@ -336,12 +345,16 @@ export default function ItemTooltip({ item, slot, children }) {
   }
 
   function onFocus(event) {
-    if (!event.currentTarget.matches(':focus-visible')) return
+    const focused = event.target instanceof Element ? event.target : null
+    if (!focused || !event.currentTarget.contains(focused)) return
+    if (!focused.matches(':focus-visible')) return
     openAt('focus', { kind: 'anchor' })
   }
 
-  function onBlur() {
+  function onBlur(event) {
     if (reasonRef.current === 'touch') return
+    const next = event.relatedTarget
+    if (next instanceof Node && anchorRef.current?.contains(next)) return
     close()
   }
 
@@ -369,7 +382,7 @@ export default function ItemTooltip({ item, slot, children }) {
       <div
         ref={anchorRef}
         className="tip-anchor"
-        tabIndex={0}
+        tabIndex={tabIndex}
         aria-describedby={open ? tooltipId : undefined}
         onPointerEnter={onPointerEnter}
         onPointerMove={onPointerMove}
