@@ -71,6 +71,54 @@ function swapMeta(swap) {
   return parts.join(' · ')
 }
 
+const SWAP_STAT_NAMES = {
+  strength: 'Strength',
+  agility: 'Agility',
+  intellect: 'Intellect',
+  stamina: 'Stamina',
+  spirit: 'Spirit',
+  spellDamage: 'Spell Damage',
+  healing: 'Healing',
+  attackPower: 'Attack Power',
+  crit: 'Critical Strike',
+  hit: 'Hit',
+  haste: 'Haste',
+  armor: 'Armor',
+  defense: 'Defense',
+}
+
+function swapStatName(key) {
+  if (SWAP_STAT_NAMES[key]) return SWAP_STAT_NAMES[key]
+  const spaced = String(key).replace(/([A-Z])/g, ' $1').trim()
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : ''
+}
+
+function swapTooltipStats(stats) {
+  if (!stats || typeof stats !== 'object') return []
+  if (Array.isArray(stats)) {
+    return stats.filter((stat) => stat && typeof stat === 'object' && (stat.name || stat.value != null))
+  }
+  return Object.entries(stats)
+    .filter(([, value]) => typeof value === 'number' && Number.isFinite(value) && value !== 0)
+    .map(([key, value]) => ({ name: swapStatName(key), value }))
+    .filter((stat) => stat.name)
+}
+
+function swapTooltipItem(swap) {
+  const stats = swapTooltipStats(swap?.stats)
+  const tooltip = {}
+  if (swap?.quality) tooltip.quality = swap.quality
+  if (swap?.itemLevel != null) tooltip.itemLevel = swap.itemLevel
+  if (typeof swap?.requiredLevel === 'number') tooltip.requiredLevel = swap.requiredLevel
+  if (stats.length > 0) tooltip.stats = stats
+  return {
+    name: swap?.name || '',
+    quality: swap?.quality || '',
+    itemLevel: swap?.itemLevel ?? null,
+    tooltip,
+  }
+}
+
 function GearSlot({ label, item, swap, onOpen, onReset, allowEmpty = false }) {
   if (!item && !allowEmpty) return null
   const active = Boolean(swap)
@@ -119,14 +167,16 @@ function GearSlot({ label, item, swap, onOpen, onReset, allowEmpty = false }) {
       </button>
       {active && (
         <div className="gear-swap-pick">
-          <span className="gear-icon" {...swapQuality} aria-hidden={swap.iconUrl ? undefined : true}>
-            {swap.iconUrl ? <img src={swap.iconUrl} alt="" /> : null}
-          </span>
-          <span className="gear-copy">
-            <span className="gear-swap-flag">Swapped</span>
-            <span className="gear-name" {...swapQuality}>{swap.name}</span>
-            {swapMeta(swap) && <span className="gear-ilvl">{swapMeta(swap)}</span>}
-          </span>
+          <ItemTooltip item={swapTooltipItem(swap)} slot={label}>
+            <span className="gear-icon" {...swapQuality} aria-hidden={swap.iconUrl ? undefined : true}>
+              {swap.iconUrl ? <img src={swap.iconUrl} alt="" /> : null}
+            </span>
+            <span className="gear-copy">
+              <span className="gear-swap-flag">Swapped</span>
+              <span className="gear-name" {...swapQuality}>{swap.name}</span>
+              {swapMeta(swap) && <span className="gear-ilvl">{swapMeta(swap)}</span>}
+            </span>
+          </ItemTooltip>
           <button
             type="button"
             className="gear-swap-reset"

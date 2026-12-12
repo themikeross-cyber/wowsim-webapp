@@ -242,6 +242,10 @@ export default function GearSwap({ open, slot, slotLabel, character, game, onClo
       : Number.isInteger(fromItem) && fromItem >= 1 && fromItem <= 1000
         ? fromItem
         : null
+    const stats = candidate.stats && typeof candidate.stats === 'object' ? candidate.stats : null
+    const source = typeof candidate.source === 'string' || (candidate.source && typeof candidate.source === 'object')
+      ? candidate.source
+      : null
     onSelect({
       slot,
       itemId,
@@ -250,6 +254,8 @@ export default function GearSwap({ open, slot, slotLabel, character, game, onClo
       iconUrl: typeof candidate.iconUrl === 'string' ? candidate.iconUrl : '',
       quality: qualityName(candidate.quality),
       requiredLevel: Number.isInteger(candidate.requiredLevel) ? candidate.requiredLevel : null,
+      stats,
+      source,
     })
   }
 
