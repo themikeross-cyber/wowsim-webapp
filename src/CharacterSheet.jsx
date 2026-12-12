@@ -119,8 +119,27 @@ function swapStatNames(stats) {
     .filter((stat) => stat.name)
 }
 
+function swapEnchantText(swap) {
+  if (!swap || !Object.hasOwn(swap, 'enchantId') || swap.enchantId === undefined) return ''
+  if (swap.enchantId === null) return 'No Enchant'
+  if (!Number.isInteger(swap.enchantId) || swap.enchantId <= 0) return ''
+  const name = typeof swap.enchantName === 'string' ? swap.enchantName.trim() : ''
+  return name ? `Enchanted: ${name}` : 'Enchanted'
+}
+
 function swapTooltipItem(swap) {
   const unscaled = swap?.statsScaled === false
+  const enchant = swapEnchantText(swap)
+  const carried = !unscaled && swap?.tooltip && typeof swap.tooltip === 'object' ? { ...swap.tooltip } : null
+  if (carried) {
+    if (enchant) carried.enchant = enchant
+    return {
+      name: swap?.name || '',
+      quality: swap?.quality || carried.quality || '',
+      itemLevel: swap?.itemLevel ?? carried.itemLevel ?? null,
+      tooltip: carried,
+    }
+  }
   const stats = unscaled ? swapStatNames(swap?.stats) : swapTooltipStats(swap?.stats)
   const spells = swapTooltipSpells(swap?.spells)
   const tooltip = {}
@@ -134,6 +153,7 @@ function swapTooltipItem(swap) {
   const subclass = typeof swap?.itemSubclass === 'string' ? swap.itemSubclass.trim() : ''
   if (subclass) tooltip.itemSubclass = subclass
   if (spells.length > 0) tooltip.spells = spells
+  if (enchant) tooltip.enchant = enchant
   if (unscaled) {
     tooltip.scaleNote = swap?.previewStatus === 'loading'
       ? 'Scaled stats loading...'
@@ -152,6 +172,7 @@ function swapTooltipItem(swap) {
 function GearSlot({ label, item, swap, onOpen, onReset, allowEmpty = false }) {
   if (!item && !allowEmpty) return null
   const active = Boolean(swap)
+  const enchantText = swapEnchantText(swap)
   const quality = item?.quality ? { 'data-quality': item.quality } : {}
   const swapQuality = swap?.quality ? { 'data-quality': swap.quality } : {}
 
@@ -205,6 +226,7 @@ function GearSlot({ label, item, swap, onOpen, onReset, allowEmpty = false }) {
               <span className="gear-swap-flag">Swapped</span>
               <span className="gear-name" {...swapQuality}>{swap.name}</span>
               {swapMeta(swap) && <span className="gear-ilvl">{swapMeta(swap)}</span>}
+              {enchantText && <span className="gear-swap-enchant">{enchantText}</span>}
             </span>
           </ItemTooltip>
           <button
@@ -538,6 +560,9 @@ function swapBody(swap) {
   if (Number.isInteger(swap.itemLevel) && swap.itemLevel >= 1 && swap.itemLevel <= 1000) {
     body.itemLevel = swap.itemLevel
   }
+  if (Object.hasOwn(swap, 'enchantId') && swap.enchantId !== undefined) {
+    body.enchantId = swap.enchantId
+  }
   return body
 }
 
@@ -551,7 +576,12 @@ function swapsBody(swaps) {
 
 function swapSignature(swaps) {
   return swapsBody(swaps)
-    .map((swap) => `${swap.slot}:${swap.itemId}:${swap.itemLevel ?? ''}`)
+    .map((swap) => {
+      const enchant = Object.hasOwn(swap, 'enchantId')
+        ? `:${swap.enchantId == null ? 'none' : swap.enchantId}`
+        : ''
+      return `${swap.slot}:${swap.itemId}:${swap.itemLevel ?? ''}${enchant}`
+    })
     .join('|')
 }
 

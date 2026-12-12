@@ -1363,6 +1363,7 @@ main {
 .gear-swap-trigger,
 .gear-swap-reset,
 .gear-swap-close,
+.gear-enchant-apply,
 .gear-level,
 .gear-candidate-main,
 .sim-panel button.sim-clear {
@@ -1389,6 +1390,7 @@ main {
 .gear-swap-trigger:hover:not(:disabled),
 .gear-swap-reset:hover:not(:disabled),
 .gear-swap-close:hover:not(:disabled),
+.gear-enchant-apply:hover:not(:disabled),
 .gear-level:hover:not(:disabled),
 .gear-candidate-main:hover:not(:disabled),
 .sim-panel button.sim-clear:hover:not(:disabled) {
@@ -1433,6 +1435,50 @@ main {
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+
+.gear-swap-enchant {
+  color: #1eff00;
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+
+.gear-enchant-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.gear-enchant {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--gold);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.gear-enchant select {
+  width: 100%;
+  color: var(--ink);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.gear-enchant-apply {
+  flex: 0 1 auto;
+  max-width: 14rem;
+  padding: 8px 10px;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  text-align: center;
 }
 
 .gear-swap-layer {
@@ -1698,6 +1744,11 @@ main {
   .gear-swap-reset {
     min-height: 2.25rem;
     padding: 6px 10px;
+  }
+
+  .gear-enchant-apply {
+    width: 100%;
+    max-width: none;
   }
 }
 

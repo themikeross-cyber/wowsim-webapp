@@ -132,6 +132,7 @@ export default function GearSwap({ open, slot, slotLabel, character, game, onClo
   onCloseRef.current = onClose
   const [query, setQuery] = useState('')
   const [levels, setLevels] = useState({})
+  const [enchantChoice, setEnchantChoice] = useState('keep')
   const [status, setStatus] = useState('idle')
   const [payload, setPayload] = useState(null)
   const [error, setError] = useState('')
@@ -149,6 +150,7 @@ export default function GearSwap({ open, slot, slotLabel, character, game, onClo
 
     setQuery('')
     setLevels({})
+    setEnchantChoice('keep')
     setStatus('loading')
     setPayload(null)
     setError('')
@@ -191,7 +193,7 @@ export default function GearSwap({ open, slot, slotLabel, character, game, onClo
       if (event.key !== 'Tab') return
       const panel = panelRef.current
       if (!panel) return
-      const nodes = [...panel.querySelectorAll('button, input, [href], [tabindex]:not([tabindex="-1"])')]
+      const nodes = [...panel.querySelectorAll('button, input, select, [href], [tabindex]:not([tabindex="-1"])')]
         .filter((node) => !node.disabled)
       if (nodes.length === 0) return
       const first = nodes[0]
@@ -214,6 +216,20 @@ export default function GearSwap({ open, slot, slotLabel, character, game, onClo
   if (!open) return null
 
   const candidates = Array.isArray(payload?.candidates) ? payload.candidates : []
+  const enchants = Array.isArray(payload?.enchants)
+    ? payload.enchants.filter((enchant) => (
+      enchant
+      && Number.isInteger(enchant.enchantId)
+      && enchant.enchantId > 0
+      && typeof enchant.name === 'string'
+      && enchant.name.trim()
+    ))
+    : []
+  const enchantValue = enchantChoice === 'none' || enchants.some((enchant) => String(enchant.enchantId) === enchantChoice)
+    ? enchantChoice
+    : 'keep'
+  const equippedId = character?.items?.[slot]?.itemId
+  const canApplyEnchant = Number.isInteger(equippedId) && equippedId > 0 && enchantValue !== 'keep'
   const needle = query.trim().toLowerCase()
   const filtered = needle
     ? candidates.filter((candidate) => {
@@ -252,6 +268,7 @@ export default function GearSwap({ open, slot, slotLabel, character, game, onClo
     const baseItemLevel = Number.isInteger(candidate.baseItemLevel) ? candidate.baseItemLevel : null
     const statsScaled = game !== 'midnight' || candidate.statsScaled === true
     onSelect({
+      ...enchantFields(),
       slot,
       itemId,
       itemLevel,
@@ -266,6 +283,43 @@ export default function GearSwap({ open, slot, slotLabel, character, game, onClo
       itemSubclass,
       baseItemLevel,
       statsScaled,
+    })
+  }
+
+  function enchantFields() {
+    if (enchantValue === 'none') return { enchantId: null, enchantName: 'No enchant' }
+    const chosen = enchants.find((enchant) => String(enchant.enchantId) === enchantValue)
+    if (!chosen) return { enchantName: '' }
+    return { enchantId: chosen.enchantId, enchantName: chosen.name.trim() }
+  }
+
+  function applyCurrent() {
+    const equipped = character?.items?.[slot]
+    const itemId = equipped?.itemId
+    if (!Number.isInteger(itemId) || itemId <= 0 || enchantValue === 'keep') return
+    const tip = equipped.tooltip && typeof equipped.tooltip === 'object' ? equipped.tooltip : null
+    const fromItem = equipped.itemLevel
+    const fromTip = tip?.itemLevel
+    const itemLevel = Number.isInteger(fromItem) && fromItem >= 1 && fromItem <= 1000
+      ? fromItem
+      : Number.isInteger(fromTip) && fromTip >= 1 && fromTip <= 1000
+        ? fromTip
+        : null
+    onSelect({
+      ...enchantFields(),
+      slot,
+      itemId,
+      itemLevel,
+      name: typeof equipped.name === 'string' ? equipped.name : 'Equipped item',
+      iconUrl: typeof equipped.iconUrl === 'string' ? equipped.iconUrl : '',
+      quality: qualityName(equipped.quality || tip?.quality),
+      requiredLevel: Number.isInteger(tip?.requiredLevel) ? tip.requiredLevel : null,
+      stats: tip?.stats ?? null,
+      armor: typeof tip?.armor === 'number' && Number.isFinite(tip.armor) ? tip.armor : null,
+      spells: Array.isArray(tip?.spells) ? tip.spells : [],
+      itemSubclass: typeof tip?.itemSubclass === 'string' ? tip.itemSubclass : '',
+      statsScaled: true,
+      tooltip: tip ? { ...tip } : null,
     })
   }
 
@@ -297,6 +351,35 @@ export default function GearSwap({ open, slot, slotLabel, character, game, onClo
                 placeholder="Search name or source"
                 onChange={(event) => setQuery(event.target.value)}
               />
+            )}
+            {enchants.length > 0 && (
+              <div className="gear-enchant-row">
+                <label className="gear-enchant">
+                  <span>Enchant</span>
+                  <select
+                    aria-label="Enchant"
+                    value={enchantValue}
+                    onChange={(event) => setEnchantChoice(event.target.value)}
+                  >
+                    <option value="keep">Keep current enchant</option>
+                    <option value="none">No enchant</option>
+                    {enchants.map((enchant) => {
+                      const summary = typeof enchant.summary === 'string' ? enchant.summary.trim() : ''
+                      const label = summary ? `${enchant.name.trim()} - ${summary}` : enchant.name.trim()
+                      return (
+                        <option key={enchant.enchantId} value={String(enchant.enchantId)}>
+                          {label}
+                        </option>
+                      )
+                    })}
+                  </select>
+                </label>
+                {canApplyEnchant && (
+                  <button type="button" className="gear-enchant-apply" onClick={applyCurrent}>
+                    Apply enchant to current item
+                  </button>
+                )}
+              </div>
             )}
             {candidates.length === 0 && !message && (
               <p className="gear-swap-status">No equippable items for this slot.</p>
