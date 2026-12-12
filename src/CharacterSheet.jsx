@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import GearSwap from './GearSwap.jsx'
 import ItemTooltip from './ItemTooltip.jsx'
 
 const leftSlots = [
@@ -59,23 +60,85 @@ export function FrameFiligree() {
   )
 }
 
-function GearSlot({ label, item }) {
-  if (!item) return null
-  const quality = item.quality ? { 'data-quality': item.quality } : {}
+function pointerCanHover() {
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches
+}
+
+function swapMeta(swap) {
+  const parts = []
+  if (swap.requiredLevel != null) parts.push(`Req Lv ${swap.requiredLevel}`)
+  if (swap.itemLevel != null) parts.push(`iLvl ${swap.itemLevel}`)
+  return parts.join(' · ')
+}
+
+function GearSlot({ label, item, swap, onOpen, onReset, allowEmpty = false }) {
+  if (!item && !allowEmpty) return null
+  const active = Boolean(swap)
+  const quality = item?.quality ? { 'data-quality': item.quality } : {}
+  const swapQuality = swap?.quality ? { 'data-quality': swap.quality } : {}
+
+  function onSlotClick(event) {
+    if (event.target.closest('button')) return
+    if (!pointerCanHover()) return
+    onOpen()
+  }
+
   return (
-    <div className="gear-slot">
-      <ItemTooltip item={item} slot={label}>
-        <div className="gear-icon" {...quality} aria-hidden={item.iconUrl ? undefined : true}>
-          {item.iconUrl && <img src={item.iconUrl} alt="" />}
+    <div className={active ? 'gear-slot is-swapped' : 'gear-slot'} onClick={onSlotClick}>
+      {item ? (
+        <ItemTooltip item={item} slot={label}>
+          <div className="gear-icon" {...quality} aria-hidden={item.iconUrl ? undefined : true}>
+            {item.iconUrl && <img src={item.iconUrl} alt="" />}
+          </div>
+          <div className="gear-copy">
+            <p className="gear-slot-label">{label}</p>
+            <p className="gear-name" {...quality}>
+              {item.name}
+            </p>
+            {item.itemLevel != null && <p className="gear-ilvl">{item.itemLevel}</p>}
+          </div>
+        </ItemTooltip>
+      ) : (
+        <div className="gear-empty">
+          <div className="gear-icon" aria-hidden="true" />
+          <div className="gear-copy">
+            <p className="gear-slot-label">{label}</p>
+            <p className="gear-name">Empty</p>
+          </div>
         </div>
-        <div className="gear-copy">
-          <p className="gear-slot-label">{label}</p>
-          <p className="gear-name" {...quality}>
-            {item.name}
-          </p>
-          {item.itemLevel != null && <p className="gear-ilvl">{item.itemLevel}</p>}
+      )}
+      <button
+        type="button"
+        className="gear-swap-trigger"
+        onClick={(event) => {
+          event.stopPropagation()
+          onOpen()
+        }}
+      >
+        Swap
+      </button>
+      {active && (
+        <div className="gear-swap-pick">
+          <span className="gear-icon" {...swapQuality} aria-hidden={swap.iconUrl ? undefined : true}>
+            {swap.iconUrl ? <img src={swap.iconUrl} alt="" /> : null}
+          </span>
+          <span className="gear-copy">
+            <span className="gear-swap-flag">Swapped</span>
+            <span className="gear-name" {...swapQuality}>{swap.name}</span>
+            {swapMeta(swap) && <span className="gear-ilvl">{swapMeta(swap)}</span>}
+          </span>
+          <button
+            type="button"
+            className="gear-swap-reset"
+            onClick={(event) => {
+              event.stopPropagation()
+              onReset()
+            }}
+          >
+            Reset
+          </button>
         </div>
-      </ItemTooltip>
+      )}
     </div>
   )
 }
@@ -358,66 +421,148 @@ export function buildCharacterContext(character, game, simResult) {
   return Object.keys(context).length > 0 ? context : null
 }
 
-function SimPanel({ character, game, onSimResult }) {
-  const [view, setView] = useState(emptySim)
-  const [jobId, setJobId] = useState(null)
+function dpsValue(result) {
+  return finiteMetric(result?.dps)
+}
+
+function dpsLabel(view) {
+  const value = view?.phase === 'done' ? dpsValue(view.result) : null
+  if (value != null) return Math.round(value).toLocaleString('en-US')
+  if (view?.phase === 'running') return '...'
+  if (view?.phase === 'error') return 'Failed'
+  return 'Not run'
+}
+
+function deltaReadout(baseline, swapped) {
+  if (baseline?.phase !== 'done' || swapped?.phase !== 'done') return null
+  const base = dpsValue(baseline.result)
+  const next = dpsValue(swapped.result)
+  if (base == null || next == null) return null
+  const rounded = Math.round(next - base)
+  const shown = Object.is(rounded, -0) ? 0 : rounded
+  const sign = shown > 0 ? '+' : ''
+  let text = `${sign}${shown.toLocaleString('en-US')} DPS`
+  if (base > 0) {
+    const pct = ((next - base) / base) * 100
+    const pctShown = Object.is(Math.round(pct * 10) / 10, -0) ? 0 : Math.round(pct * 10) / 10
+    const pctSign = pctShown > 0 ? '+' : ''
+    text = `${text} (${pctSign}${pctShown.toFixed(1)}%)`
+  }
+  const tone = shown > 0 ? 'is-up' : shown < 0 ? 'is-down' : 'is-flat'
+  return { text, tone }
+}
+
+function swapBody(swap) {
+  if (!swap || !Number.isInteger(swap.itemId) || swap.itemId <= 0) return null
+  const body = { slot: swap.slot, itemId: swap.itemId }
+  if (Number.isInteger(swap.itemLevel) && swap.itemLevel >= 1 && swap.itemLevel <= 1000) {
+    body.itemLevel = swap.itemLevel
+  }
+  return body
+}
+
+function SimPanel({ character, game, onSimResult, swap, onClearSwap }) {
+  const [baseline, setBaseline] = useState(emptySim)
+  const [swapped, setSwapped] = useState(emptySim)
+  const [job, setJob] = useState(null)
   const runRef = useRef(0)
   const startedRef = useRef(0)
-  const abortRef = useRef(null)
+  const postAbortRef = useRef(null)
+  const pollAbortRef = useRef(null)
   const onSimResultRef = useRef(onSimResult)
+  const startJobRef = useRef(null)
+  const swapRef = useRef(swap)
+  const baselineRef = useRef(baseline)
+  const jobRef = useRef(job)
+  const chainStartedRef = useRef(false)
+  const busyRef = useRef(false)
   const identity = characterKey(character, game)
+  const seenSwapRef = useRef(swap ? `${swap.slot}:${swap.itemId}:${swap.itemLevel ?? ''}` : '')
+  const seenIdentityRef = useRef(identity)
   onSimResultRef.current = onSimResult
+  swapRef.current = swap
+  baselineRef.current = baseline
+  jobRef.current = job
+
+  const swapKey = swap ? `${swap.slot}:${swap.itemId}:${swap.itemLevel ?? ''}` : ''
 
   useEffect(() => {
-    setView(emptySim)
-    setJobId(null)
+    setBaseline(emptySim)
+    setSwapped(emptySim)
+    setJob(null)
+    chainStartedRef.current = false
     onSimResultRef.current?.(identity, null)
     return () => {
       runRef.current += 1
-      abortRef.current?.abort()
+      postAbortRef.current?.abort()
+      pollAbortRef.current?.abort()
     }
   }, [identity])
 
   useEffect(() => {
-    if (!jobId) return undefined
+    const identityChanged = seenIdentityRef.current !== identity
+    seenIdentityRef.current = identity
+    if (seenSwapRef.current === swapKey) return
+    seenSwapRef.current = swapKey
+    setSwapped(emptySim)
+    chainStartedRef.current = false
+    if (jobRef.current?.kind === 'swap') {
+      runRef.current += 1
+      postAbortRef.current?.abort()
+      pollAbortRef.current?.abort()
+      setJob(null)
+    }
+    if (!identityChanged && !swapKey && baselineRef.current.phase === 'done') {
+      onSimResultRef.current?.(identity, baselineRef.current.result)
+    }
+  }, [swapKey, identity])
+
+  useEffect(() => {
+    if (!job?.id || job.identity !== identity) return undefined
     const token = runRef.current
     const controller = new AbortController()
-    abortRef.current = controller
+    pollAbortRef.current = controller
+    const apply = job.kind === 'swap' ? setSwapped : setBaseline
     let ignore = false
     let polling = false
 
     async function poll() {
       if (ignore || polling || runRef.current !== token) return
       if (Date.now() - startedRef.current >= simTimeoutMs) {
-        setView({ ...emptySim, phase: 'error', error: 'Sim timed out, try again' })
-        setJobId(null)
+        apply({ ...emptySim, phase: 'error', error: 'Sim timed out, try again' })
+        setJob(null)
         return
       }
       polling = true
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/sim/${encodeURIComponent(jobId)}`, {
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/sim/${encodeURIComponent(job.id)}`, {
           signal: controller.signal,
         })
         const data = await res.json().catch(() => null)
         if (ignore || runRef.current !== token) return
         if (!res.ok) {
-          setView({ ...emptySim, phase: 'error', error: data?.error || 'Sim failed' })
-          setJobId(null)
+          apply({ ...emptySim, phase: 'error', error: data?.error || 'Sim failed' })
+          setJob(null)
           return
         }
         if (data?.status === 'done') {
           const result = data.result ?? null
-          setView({ ...emptySim, phase: 'done', status: 'done', progress: 100, result })
-          setJobId(null)
+          apply({ ...emptySim, phase: 'done', status: 'done', progress: 100, result })
+          setJob(null)
+          if (job.chain && swapRef.current && !chainStartedRef.current) {
+            chainStartedRef.current = true
+            void startJobRef.current?.('swap', token, false)
+            return
+          }
           onSimResultRef.current?.(identity, result)
           return
         }
         if (data?.status === 'error') {
-          setView({ ...emptySim, phase: 'error', error: data?.error || 'Sim failed' })
-          setJobId(null)
+          apply({ ...emptySim, phase: 'error', error: data?.error || 'Sim failed' })
+          setJob(null)
           return
         }
-        setView({
+        apply({
           phase: 'running',
           status: data?.status === 'queued' ? 'queued' : 'running',
           stage: typeof data?.stage === 'string' ? data.stage : '',
@@ -428,8 +573,8 @@ function SimPanel({ character, game, onSimResult }) {
         })
       } catch (error) {
         if (ignore || error?.name === 'AbortError' || runRef.current !== token) return
-        setView({ ...emptySim, phase: 'error', error: 'Sim failed' })
-        setJobId(null)
+        apply({ ...emptySim, phase: 'error', error: 'Sim failed' })
+        setJob(null)
       } finally {
         polling = false
       }
@@ -442,19 +587,34 @@ function SimPanel({ character, game, onSimResult }) {
       clearInterval(timer)
       controller.abort()
     }
-  }, [jobId])
+  }, [job, identity])
 
-  async function onRun() {
-    if (view.phase === 'running') return
-    if (game !== 'midnight' && game !== 'forever') return
-    const token = ++runRef.current
-    onSimResultRef.current?.(identity, null)
-    abortRef.current?.abort()
+  async function startJob(kind, token, chain) {
+    if (runRef.current !== token) return
+    if (kind === 'swap' && !swapBody(swapRef.current)) {
+      if (baselineRef.current.phase === 'done') {
+        onSimResultRef.current?.(identity, baselineRef.current.result)
+      }
+      return
+    }
+    const apply = kind === 'swap' ? setSwapped : setBaseline
+    if (kind === 'baseline') {
+      chainStartedRef.current = false
+      setSwapped(emptySim)
+      onSimResultRef.current?.(identity, null)
+    }
+    apply({ ...emptySim, phase: 'running', status: 'queued' })
+    postAbortRef.current?.abort()
     const controller = new AbortController()
-    abortRef.current = controller
+    postAbortRef.current = controller
     startedRef.current = Date.now()
-    setJobId(null)
-    setView({ ...emptySim, phase: 'running', status: 'queued' })
+    const body = {
+      region: character.region ?? '',
+      name: character.name ?? '',
+      game,
+      ...(game === 'midnight' ? { realm: character.realm ?? '' } : {}),
+    }
+    if (kind === 'swap') body.swap = swapBody(swapRef.current)
 
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/sim`, {
@@ -462,60 +622,106 @@ function SimPanel({ character, game, onSimResult }) {
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         signal: controller.signal,
-        body: JSON.stringify({
-          region: character.region ?? '',
-          name: character.name ?? '',
-          game,
-          ...(game === 'midnight' ? { realm: character.realm ?? '' } : {}),
-        }),
+        body: JSON.stringify(body),
       })
       const data = await res.json().catch(() => null)
       if (runRef.current !== token) return
       if (Date.now() - startedRef.current >= simTimeoutMs) {
-        setView({ ...emptySim, phase: 'error', error: 'Sim timed out, try again' })
+        apply({ ...emptySim, phase: 'error', error: 'Sim timed out, try again' })
         return
       }
       if (res.status === 429) {
-        setView({ ...emptySim, phase: 'error', error: 'Sim queue is full, try again shortly' })
+        apply({ ...emptySim, phase: 'error', error: 'Sim queue is full, try again shortly' })
         return
       }
       if (!res.ok || !data?.jobId) {
-        setView({ ...emptySim, phase: 'error', error: data?.error || 'Sim failed' })
+        apply({ ...emptySim, phase: 'error', error: data?.error || 'Sim failed' })
         return
       }
-      setJobId(data.jobId)
+      setJob({ id: data.jobId, kind, chain: Boolean(chain), identity })
     } catch (error) {
       if (runRef.current !== token || error?.name === 'AbortError') return
-      setView({ ...emptySim, phase: 'error', error: 'Sim failed' })
+      apply({ ...emptySim, phase: 'error', error: 'Sim failed' })
     }
   }
 
-  const running = view.phase === 'running'
-  const label = view.phase === 'idle'
-    ? 'Run Sim'
-    : running
-      ? 'Simulating...'
-      : view.phase === 'done'
-        ? 'RE-SIM'
-        : 'RETRY'
-  const progress = Math.max(0, Math.min(100, Math.round(view.progress || 0)))
-  const done = view.phase === 'done'
-  const headline = simHeadline(done ? view.result : null)
-  const detail = done ? simDetailParts(view.result) : []
-  const breakdown = done && Array.isArray(view.result?.breakdown) ? view.result.breakdown : []
+  startJobRef.current = startJob
+
+  function onRun() {
+    if (busyRef.current || baseline.phase === 'running' || swapped.phase === 'running') return
+    if (game !== 'midnight' && game !== 'forever') return
+    const token = ++runRef.current
+    postAbortRef.current?.abort()
+    pollAbortRef.current?.abort()
+    busyRef.current = true
+    const compare = Boolean(swapBody(swap)) && baseline.phase !== 'done'
+    const kind = swapBody(swap) && baseline.phase === 'done' ? 'swap' : 'baseline'
+    void startJob(kind, token, compare).finally(() => {
+      busyRef.current = false
+    })
+  }
+
+  const running = baseline.phase === 'running' || swapped.phase === 'running'
+  const runningView = swapped.phase === 'running' ? swapped : baseline.phase === 'running' ? baseline : null
+  const hasSwap = Boolean(swapBody(swap))
+  let label = 'Run Sim'
+  if (running) label = 'Simulating...'
+  else if (hasSwap && baseline.phase !== 'done') {
+    label = baseline.phase === 'error' ? 'Retry Baseline & Compare' : 'Run Baseline & Compare'
+  } else if (hasSwap && swapped.phase === 'done') label = 'Re-sim Swap'
+  else if (hasSwap && swapped.phase === 'error') label = 'Retry Swap'
+  else if (hasSwap) label = 'Sim Swap'
+  else if (baseline.phase === 'done') label = 'RE-SIM'
+  else if (baseline.phase === 'error') label = 'RETRY'
+  const display = swapped.phase === 'done' ? swapped : baseline
+  const done = display.phase === 'done'
+  const headline = simHeadline(done ? display.result : null)
+  const detail = done ? simDetailParts(display.result) : []
+  const breakdown = done && Array.isArray(display.result?.breakdown) ? display.result.breakdown : []
+  const errorText = !running && swapped.phase === 'error'
+    ? swapped.error
+    : !running && baseline.phase === 'error' && swapped.phase !== 'done'
+      ? baseline.error
+      : ''
+  const progress = Math.max(0, Math.min(100, Math.round(runningView?.progress || 0)))
+  const statusLabel = !runningView
+    ? ''
+    : runningView === baseline && hasSwap
+      ? `Running baseline · ${simStatusText(baseline)}`
+      : runningView === swapped
+        ? `Simulating swap · ${simStatusText(swapped)}`
+        : simStatusText(runningView)
+  const delta = deltaReadout(baseline, swapped)
 
   return (
-    <aside className="sim-panel" aria-label="Sim">
+    <aside className={hasSwap ? 'sim-panel is-swap' : 'sim-panel'} aria-label="Sim">
       <button
         type="button"
+        className="sim-run"
         disabled={running}
         aria-busy={running ? true : undefined}
         onClick={onRun}
       >
         {label}
       </button>
+      {hasSwap && (
+        <div className="sim-compare">
+          <p className="sim-compare-row">
+            <span>Baseline</span>
+            <strong>{dpsLabel(baseline)}</strong>
+          </p>
+          <p className="sim-compare-row">
+            <span>Swapped</span>
+            <strong>{dpsLabel(swapped)}</strong>
+          </p>
+          {delta && <p className={`sim-delta ${delta.tone}`}>{delta.text}</p>}
+          <button type="button" className="sim-clear" onClick={onClearSwap}>
+            Clear Swap
+          </button>
+        </div>
+      )}
       <div className="sim-status" aria-live="polite">
-        {running ? (
+        {runningView ? (
           <>
             <div
               className="sim-bar"
@@ -523,14 +729,14 @@ function SimPanel({ character, game, onSimResult }) {
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={progress}
-              aria-label={simStatusText(view)}
+              aria-label={statusLabel}
             >
               <span style={{ width: `${progress}%` }} />
             </div>
-            <p className="sim-stage">{simStatusText(view)}</p>
+            <p className="sim-stage">{statusLabel}</p>
           </>
-        ) : view.error ? (
-          <p className="sim-error">{view.error}</p>
+        ) : errorText ? (
+          <p className="sim-error">{errorText}</p>
         ) : (
           <>
             <div className="sim-metrics">
@@ -553,7 +759,7 @@ function SimPanel({ character, game, onSimResult }) {
                 : '\u00a0'}
             </p>
             <SimBreakdown rows={breakdown} />
-            {done && view.result?.engine === 'wowsims' && (
+            {done && display.result?.engine === 'wowsims' && (
               <a
                 className="sim-credit"
                 href="https://github.com/wowsims/forever"
@@ -623,6 +829,29 @@ function RuneCircle() {
 }
 
 function CharacterSheet({ character, note, game, onSimResult }) {
+  const [swap, setSwap] = useState(null)
+  const [swapOwner, setSwapOwner] = useState('')
+  const [pickerSlot, setPickerSlot] = useState(null)
+  const [pickerOwner, setPickerOwner] = useState('')
+  const sheetKey = characterKey(character, game)
+  const activeSwap = swapOwner === sheetKey ? swap : null
+  const openSlot = pickerOwner === sheetKey ? pickerSlot : null
+
+  function chooseSwap(next) {
+    setSwap(next)
+    setSwapOwner(sheetKey)
+    setPickerSlot(null)
+  }
+
+  function clearSwap() {
+    setSwap(null)
+  }
+
+  function openPicker(slot) {
+    setPickerSlot(slot)
+    setPickerOwner(sheetKey)
+  }
+
   if (!character) {
     return (
       <section className="sheet ornate" aria-label="Character sheet">
@@ -663,14 +892,27 @@ function CharacterSheet({ character, note, game, onSimResult }) {
               </span>
             </p>
           )}
-          <SimPanel character={character} game={game} onSimResult={onSimResult} />
+          <SimPanel
+            character={character}
+            game={game}
+            onSimResult={onSimResult}
+            swap={activeSwap}
+            onClearSwap={clearSwap}
+          />
         </div>
       </div>
 
       <div className="sheet-gear">
         <div className="gear-col is-left">
           {leftSlots.map(([key, label]) => (
-            <GearSlot key={key} label={label} item={items[key]} />
+            <GearSlot
+              key={key}
+              label={label}
+              item={items[key]}
+              swap={activeSwap?.slot === key ? activeSwap : null}
+              onOpen={() => openPicker(key)}
+              onReset={clearSwap}
+            />
           ))}
         </div>
         <div className={character.renderUrl ? 'sheet-model has-render' : 'sheet-model'}>
@@ -689,15 +931,40 @@ function CharacterSheet({ character, note, game, onSimResult }) {
         </div>
         <div className="gear-col is-right">
           {rightSlots.map(([key, label]) => (
-            <GearSlot key={key} label={label} item={items[key]} />
+            <GearSlot
+              key={key}
+              label={label}
+              item={items[key]}
+              swap={activeSwap?.slot === key ? activeSwap : null}
+              onOpen={() => openPicker(key)}
+              onReset={clearSwap}
+            />
           ))}
         </div>
         <div className="sheet-weapons">
-          {weaponSlots.map(([key, label]) => (
-            <GearSlot key={key} label={label} item={items[key]} />
+          {(game === 'forever' ? [...weaponSlots, ['ranged', 'Ranged']] : weaponSlots).map(([key, label]) => (
+            <GearSlot
+              key={key}
+              label={label}
+              item={items[key]}
+              allowEmpty={key === 'ranged'}
+              swap={activeSwap?.slot === key ? activeSwap : null}
+              onOpen={() => openPicker(key)}
+              onReset={clearSwap}
+            />
           ))}
         </div>
       </div>
+      <GearSwap
+        open={Boolean(openSlot)}
+        slot={openSlot || ''}
+        slotLabel={[...leftSlots, ...rightSlots, ...weaponSlots, ['ranged', 'Ranged']]
+          .find(([key]) => key === openSlot)?.[1] || 'Gear'}
+        character={character}
+        game={game}
+        onClose={() => setPickerSlot(null)}
+        onSelect={chooseSwap}
+      />
 
       <ul className="sheet-stats">
         {visibleStats(stats).map((stat) => (
