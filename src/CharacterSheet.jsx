@@ -104,13 +104,29 @@ function swapTooltipStats(stats) {
     .filter((stat) => stat.name)
 }
 
+function swapTooltipSpells(spells) {
+  if (!Array.isArray(spells)) return []
+  return spells.flatMap((spell) => {
+    if (typeof spell === 'string' && spell.trim()) return [{ description: spell.trim() }]
+    if (spell && typeof spell === 'object' && (spell.description || spell.name)) return [spell]
+    return []
+  })
+}
+
 function swapTooltipItem(swap) {
   const stats = swapTooltipStats(swap?.stats)
+  const spells = swapTooltipSpells(swap?.spells)
   const tooltip = {}
   if (swap?.quality) tooltip.quality = swap.quality
   if (swap?.itemLevel != null) tooltip.itemLevel = swap.itemLevel
   if (typeof swap?.requiredLevel === 'number') tooltip.requiredLevel = swap.requiredLevel
   if (stats.length > 0) tooltip.stats = stats
+  if (typeof swap?.armor === 'number' && Number.isFinite(swap.armor) && swap.armor > 0) {
+    tooltip.armor = swap.armor
+  }
+  const subclass = typeof swap?.itemSubclass === 'string' ? swap.itemSubclass.trim() : ''
+  if (subclass) tooltip.itemSubclass = subclass
+  if (spells.length > 0) tooltip.spells = spells
   return {
     name: swap?.name || '',
     quality: swap?.quality || '',
@@ -511,7 +527,21 @@ function swapBody(swap) {
   return body
 }
 
-function SimPanel({ character, game, onSimResult, swap, onClearSwap }) {
+function swapsBody(swaps) {
+  if (!Array.isArray(swaps)) return []
+  return swaps
+    .map(swapBody)
+    .filter(Boolean)
+    .sort((left, right) => left.slot.localeCompare(right.slot, 'en'))
+}
+
+function swapSignature(swaps) {
+  return swapsBody(swaps)
+    .map((swap) => `${swap.slot}:${swap.itemId}:${swap.itemLevel ?? ''}`)
+    .join('|')
+}
+
+function SimPanel({ character, game, onSimResult, swaps, onClearSwap }) {
   const [baseline, setBaseline] = useState(emptySim)
   const [swapped, setSwapped] = useState(emptySim)
   const [job, setJob] = useState(null)
@@ -521,20 +551,20 @@ function SimPanel({ character, game, onSimResult, swap, onClearSwap }) {
   const pollAbortRef = useRef(null)
   const onSimResultRef = useRef(onSimResult)
   const startJobRef = useRef(null)
-  const swapRef = useRef(swap)
+  const swapRef = useRef(swaps)
   const baselineRef = useRef(baseline)
   const jobRef = useRef(job)
   const chainStartedRef = useRef(false)
   const busyRef = useRef(false)
   const identity = characterKey(character, game)
-  const seenSwapRef = useRef(swap ? `${swap.slot}:${swap.itemId}:${swap.itemLevel ?? ''}` : '')
+  const seenSwapRef = useRef(swapSignature(swaps))
   const seenIdentityRef = useRef(identity)
   onSimResultRef.current = onSimResult
-  swapRef.current = swap
+  swapRef.current = swaps
   baselineRef.current = baseline
   jobRef.current = job
 
-  const swapKey = swap ? `${swap.slot}:${swap.itemId}:${swap.itemLevel ?? ''}` : ''
+  const swapKey = swapSignature(swaps)
 
   useEffect(() => {
     setBaseline(emptySim)
@@ -599,7 +629,7 @@ function SimPanel({ character, game, onSimResult, swap, onClearSwap }) {
           const result = data.result ?? null
           apply({ ...emptySim, phase: 'done', status: 'done', progress: 100, result })
           setJob(null)
-          if (job.chain && swapRef.current && !chainStartedRef.current) {
+          if (job.chain && swapsBody(swapRef.current).length > 0 && !chainStartedRef.current) {
             chainStartedRef.current = true
             void startJobRef.current?.('swap', token, false)
             return
@@ -641,7 +671,7 @@ function SimPanel({ character, game, onSimResult, swap, onClearSwap }) {
 
   async function startJob(kind, token, chain) {
     if (runRef.current !== token) return
-    if (kind === 'swap' && !swapBody(swapRef.current)) {
+    if (kind === 'swap' && swapsBody(swapRef.current).length === 0) {
       if (baselineRef.current.phase === 'done') {
         onSimResultRef.current?.(identity, baselineRef.current.result)
       }
@@ -664,7 +694,7 @@ function SimPanel({ character, game, onSimResult, swap, onClearSwap }) {
       game,
       ...(game === 'midnight' ? { realm: character.realm ?? '' } : {}),
     }
-    if (kind === 'swap') body.swap = swapBody(swapRef.current)
+    if (kind === 'swap') body.swaps = swapsBody(swapRef.current)
 
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/sim`, {
@@ -704,8 +734,9 @@ function SimPanel({ character, game, onSimResult, swap, onClearSwap }) {
     postAbortRef.current?.abort()
     pollAbortRef.current?.abort()
     busyRef.current = true
-    const compare = Boolean(swapBody(swap)) && baseline.phase !== 'done'
-    const kind = swapBody(swap) && baseline.phase === 'done' ? 'swap' : 'baseline'
+    const activeSwaps = swapsBody(swaps)
+    const compare = activeSwaps.length > 0 && baseline.phase !== 'done'
+    const kind = activeSwaps.length > 0 && baseline.phase === 'done' ? 'swap' : 'baseline'
     void startJob(kind, token, compare).finally(() => {
       busyRef.current = false
     })
@@ -713,7 +744,10 @@ function SimPanel({ character, game, onSimResult, swap, onClearSwap }) {
 
   const running = baseline.phase === 'running' || swapped.phase === 'running'
   const runningView = swapped.phase === 'running' ? swapped : baseline.phase === 'running' ? baseline : null
-  const hasSwap = Boolean(swapBody(swap))
+  const swapCount = swapsBody(swaps).length
+  const hasSwap = swapCount > 0
+  const swappedLabel = swapCount > 1 ? `Swapped (${swapCount} items)` : 'Swapped'
+  const clearLabel = swapCount > 1 ? 'Clear All Swaps' : 'Clear Swap'
   let label = 'Run Sim'
   if (running) label = 'Simulating...'
   else if (hasSwap && baseline.phase !== 'done') {
@@ -761,12 +795,12 @@ function SimPanel({ character, game, onSimResult, swap, onClearSwap }) {
             <strong>{dpsLabel(baseline)}</strong>
           </p>
           <p className="sim-compare-row">
-            <span>Swapped</span>
+            <span>{swappedLabel}</span>
             <strong>{dpsLabel(swapped)}</strong>
           </p>
           {delta && <p className={`sim-delta ${delta.tone}`}>{delta.text}</p>}
           <button type="button" className="sim-clear" onClick={onClearSwap}>
-            Clear Swap
+            {clearLabel}
           </button>
         </div>
       )}
@@ -879,22 +913,35 @@ function RuneCircle() {
 }
 
 function CharacterSheet({ character, note, game, onSimResult }) {
-  const [swap, setSwap] = useState(null)
+  const [swapsBySlot, setSwapsBySlot] = useState({})
   const [swapOwner, setSwapOwner] = useState('')
   const [pickerSlot, setPickerSlot] = useState(null)
   const [pickerOwner, setPickerOwner] = useState('')
   const sheetKey = characterKey(character, game)
-  const activeSwap = swapOwner === sheetKey ? swap : null
+  const activeSwaps = swapOwner === sheetKey ? swapsBySlot : {}
   const openSlot = pickerOwner === sheetKey ? pickerSlot : null
 
   function chooseSwap(next) {
-    setSwap(next)
+    if (!next?.slot) return
+    setSwapsBySlot((current) => {
+      const base = swapOwner === sheetKey ? current : {}
+      return { ...base, [next.slot]: next }
+    })
     setSwapOwner(sheetKey)
     setPickerSlot(null)
   }
 
-  function clearSwap() {
-    setSwap(null)
+  function clearSlot(slot) {
+    setSwapsBySlot((current) => {
+      if (swapOwner !== sheetKey || !Object.hasOwn(current, slot)) return current
+      const next = { ...current }
+      delete next[slot]
+      return next
+    })
+  }
+
+  function clearAllSwaps() {
+    setSwapsBySlot({})
   }
 
   function openPicker(slot) {
@@ -946,8 +993,8 @@ function CharacterSheet({ character, note, game, onSimResult }) {
             character={character}
             game={game}
             onSimResult={onSimResult}
-            swap={activeSwap}
-            onClearSwap={clearSwap}
+            swaps={Object.values(activeSwaps)}
+            onClearSwap={clearAllSwaps}
           />
         </div>
       </div>
@@ -959,9 +1006,9 @@ function CharacterSheet({ character, note, game, onSimResult }) {
               key={key}
               label={label}
               item={items[key]}
-              swap={activeSwap?.slot === key ? activeSwap : null}
+              swap={activeSwaps[key] ?? null}
               onOpen={() => openPicker(key)}
-              onReset={clearSwap}
+              onReset={() => clearSlot(key)}
             />
           ))}
         </div>
@@ -985,9 +1032,9 @@ function CharacterSheet({ character, note, game, onSimResult }) {
               key={key}
               label={label}
               item={items[key]}
-              swap={activeSwap?.slot === key ? activeSwap : null}
+              swap={activeSwaps[key] ?? null}
               onOpen={() => openPicker(key)}
-              onReset={clearSwap}
+              onReset={() => clearSlot(key)}
             />
           ))}
         </div>
@@ -998,9 +1045,9 @@ function CharacterSheet({ character, note, game, onSimResult }) {
               label={label}
               item={items[key]}
               allowEmpty={key === 'ranged'}
-              swap={activeSwap?.slot === key ? activeSwap : null}
+              swap={activeSwaps[key] ?? null}
               onOpen={() => openPicker(key)}
-              onReset={clearSwap}
+              onReset={() => clearSlot(key)}
             />
           ))}
         </div>

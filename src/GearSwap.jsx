@@ -246,6 +246,9 @@ export default function GearSwap({ open, slot, slotLabel, character, game, onClo
     const source = typeof candidate.source === 'string' || (candidate.source && typeof candidate.source === 'object')
       ? candidate.source
       : null
+    const armor = typeof candidate.armor === 'number' && Number.isFinite(candidate.armor) ? candidate.armor : null
+    const spells = Array.isArray(candidate.spells) ? candidate.spells : []
+    const itemSubclass = typeof candidate.itemSubclass === 'string' ? candidate.itemSubclass : ''
     onSelect({
       slot,
       itemId,
@@ -256,6 +259,9 @@ export default function GearSwap({ open, slot, slotLabel, character, game, onClo
       requiredLevel: Number.isInteger(candidate.requiredLevel) ? candidate.requiredLevel : null,
       stats,
       source,
+      armor,
+      spells,
+      itemSubclass,
     })
   }
 
